@@ -1,5 +1,5 @@
 // Compiled by `npm run lint:types` only: the declarations as a TypeScript user would call them.
-import FlashAlphaChart, { mount, registerLayers, type LayerPlugin } from '../types/index';
+import FlashAlphaChart, { mount, registerLayers, type AlertEventDetail, type LayerPlugin } from '../types/index';
 import * as LightweightCharts from 'lightweight-charts';
 const plugin: LayerPlugin = {
   indicator: 'GEX Levels',
@@ -21,3 +21,7 @@ c.setLayers(['levels']).then(() => c.chart.timeScale().fitContent());
 c.setStyle('putWall', { visible: false });
 const color: string = c.styles.callWall.color;
 const ids: string[] = FlashAlphaChart.layers;
+const alert = c.addAlert({ target: 'callWall', condition: 'up', trigger: 'minute' });
+const alertIds: string[] = c.alerts.map(a => a.id);
+const removed: boolean = c.removeAlert(alert.id);
+document.body.addEventListener('flashalpha:alert', e => { const d = (e as CustomEvent<AlertEventDetail>).detail; const p: number = d.price; });

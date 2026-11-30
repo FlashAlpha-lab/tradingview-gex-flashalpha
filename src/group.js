@@ -2,6 +2,7 @@ import { NARROW, STORAGE_KEY } from './constants.js';
 import { global } from './env.js';
 import { injectCss } from './css.js';
 import { mountChart } from './chart.js';
+import { memoryKey } from './alerts.js';
 import { LAYOUTS, MAX_CHARTS, areaOf, gridStyle, layoutById, layoutIcon } from './layouts.js';
 
 /** Below this width (px) a group shows only the chart in focus and hides the Layout menu (phones, small widgets). */
@@ -28,6 +29,8 @@ export function mount(container, options) {
 
   const base = o.storage === false ? null : String(o.storageKey || STORAGE_KEY);
   const groupKey = base && base + ':group';
+  /** One alert list for every chart of the group (stored, or in memory with storage off), so an alert fires once. */
+  const alertsKey = base ? base + ':alerts' : memoryKey();
   const saved = read();
   let layout = layoutById((saved && saved.layout) || o.layout || '1');
   /** Each chart's interval, range and session by position, kept for a chart the layout drops and brings back. */
@@ -97,6 +100,7 @@ export function mount(container, options) {
       layoutMenu: true,
       symbol: (focused && focused.api.symbol) || o.symbol || null,
       storageKey: base ? (i ? `${base}:${i + 1}` : base) : o.storageKey,
+      alertsKey,
     }), hooks);
     entry.parts = entry.api._parts();
     entry.marks = {};

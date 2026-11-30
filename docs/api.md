@@ -73,7 +73,7 @@ OHLCV bars.
 | Parameter | Default | |
 |---|---|---|
 | `resolution` | required | `1m 5m 15m 1h 1d 1w 1M` |
-| `from`, `to` | last 5 days (intraday) or 2 years (daily and up), ending now | ISO 8601 UTC |
+| `from`, `to` | last 5 days (intraday) or 2 years (daily and up), ending now | ISO 8601 UTC. On 5m, 15m and 1h the window is at most 31, 62 and 366 days, its newest part kept: a longer one is cut with status 200, the answer's `from` is where it starts and the body has `"truncated": true` (absent otherwise). Page back with `to` = the answer's `from` |
 | `sessions` | none | intraday, 1 to 5: the window starts at 00:00 ET of the Nth latest trading session up to `to` (exchange calendar: weekends and holidays skipped; today counts once its session has opened), and `from` is ignored. `5` is TradingView's 5D. `400 invalid_sessions` outside 1 to 5 |
 | `limit` | 5000 | at most 10000 |
 | `session` | `rth` | `rth` (09:30–16:00 ET) or `eth` (04:00–20:00 ET) |
@@ -91,7 +91,8 @@ the rest of this API. Both wire formats stay as they are; a client reading both 
 
 `ts` is the start of the bar; daily bars carry the ET session date at 00:00 UTC. `source` is `trades`, `quotes` (bars from
 quote samples: no volume) or a mix. `GET /v1/bars/{symbol}/latest?resolution=1m` returns `{ symbol, resolution, bar }` with
-the newest bar, the open minute included (`closed: false`).
+the newest bar, the open minute included (`closed: false`); `bar` is null when the symbol has no bar in the last 10 days
+(1d: the last year).
 
 ### `GET /v1/charts/{symbol}`
 
@@ -156,7 +157,8 @@ Answer:
   from the screener's per-minute `ticker_metrics_1m` rows (producers `*-screener`, ~280 tickers, no extra production-API
   load), same shape: `regime` is `positive_gamma` when spot ≥ flip, `as_of` is the bucket's last minute,
   `data_quality_score`, `snapshot_age_s` and `model_ver` are null, and `missing_minutes` is not reported. The screener
-  writes around the clock: `session=rth` keeps its rows from 09:30 to 16:00 ET, `eth` keeps all of them. Strikes, the
+  writes around the clock: `session=rth` keeps its rows from 09:30 to 16:00 ET of trading days (13:00 on early-close
+  days), `eth` from 04:00 to 20:00 ET of trading days; neither keeps any on weekends and holidays. Strikes, the
   heatmap (`expiries`), events, the `zero_dte` scope and the `live` basis stay sampler-only.
 - `strikes`: per bar, the last 5-minute snapshot per strike: `[strike, net_gex, call_oi, put_oi, net_dex, net_vex, net_chex]`
   (gamma, delta, vanna and charm exposure), strikes within 2% of the window's price range. `span_s`: seconds a snapshot
@@ -170,7 +172,8 @@ Answer:
   series): the first 8 expirations, strikes within 10% of spot, `cells` as `[strike, expiration_index, net_gex, net_dex,
   net_vex, net_chex]` (`expiration_index` points into `expirations`). `null` with status `missing` when the window has none.
 - `layers.{name}.status`: `ok`, `partial` (exposure with missing minutes), `missing` (no rows), `gated` (not in the plan),
-  `unsupported_resolution`.
+  `unsupported_resolution`, `unavailable` (this layer could not be read just now; it has no data key, the other layers
+  are served; ask again).
 
 ### `GET /v1/metrics/columns`
 
@@ -192,4 +195,10 @@ Every error is `{ "error": "<code>" }` with the HTTP status.
 | 503 | `auth_unavailable`, `questdb_unavailable` (retry) |
 
 Answers are not cached by browsers or proxies (`Cache-Control: no-store`). The server shares `/v1/bars` and `/v1/charts`
-answers for 30 seconds per query string and plan, so ask for windows rounded to the minute (the widget does).
+answers for 30 seconds per window and plan. `from` and `to` are moved up to the bar's bucket first (a minute for 1m and
+for `/v1/charts`, the bucket for 5m and 15m, 30 minutes for 1h, the UTC day for 1d, 1w and 1M), which reads the same bars;
+the answer's `from` and `to` name that window.
+
+When the database does not answer, `/v1/bars` and `/v1/charts` return the last good answer of the same window and plan
+(at most 15 minutes old) with status 200 and the header `X-Chart-Stale: <age in seconds>` instead of 503. The header is
+readable cross-origin.

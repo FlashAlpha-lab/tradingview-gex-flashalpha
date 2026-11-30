@@ -145,6 +145,11 @@ export interface MountOptions {
      * API as the source; while it is connected the refresh runs every 5 minutes. Default `false`.
      */
     live?: boolean;
+    /**
+     * The 🔔 Alert menu after Indicators: alerts on the price or a level, checked in the reader's browser while the
+     * chart is open, kept in localStorage under `storageKey` + `:alerts`. `false` turns them off. Default `true`.
+     */
+    alerts?: boolean;
     /** Default `dark`. */
     theme?: Theme;
     /**
@@ -242,6 +247,59 @@ export interface LegendNote {
 }
 
 /** A layout of the Layout menu: 1 to 4 charts. */
+/** What an alert watches: a price, or a level of the newest exposure row (intraday only). */
+export type AlertTarget = 'price' | 'callWall' | 'putWall' | 'flip' | 'maxPain';
+/** Crossing either way, or one way only. */
+export type AlertCondition = 'crossing' | 'up' | 'down';
+/** `once`: stops after it fires; `minute`: fires again at the earliest a minute later. */
+export type AlertTrigger = 'once' | 'minute';
+
+/** `chart.addAlert(spec)`. */
+export interface AlertSpec {
+    /** Default `'price'`. */
+    target?: AlertTarget;
+    /** Default `'crossing'`. */
+    condition?: AlertCondition;
+    /** The price, above 0 (`target: 'price'` only). */
+    value?: number;
+    /** Default `'once'`. */
+    trigger?: AlertTrigger;
+    /** Default: the symbol on screen. */
+    symbol?: string;
+}
+
+/** A stored alert. Times are ms since 1970. */
+export interface Alert {
+    id: string;
+    symbol: string;
+    target: AlertTarget;
+    condition: AlertCondition;
+    /** The price (`target: 'price'`), else `null`: a level alert follows the level. */
+    value: number | null;
+    trigger: AlertTrigger;
+    status: 'active' | 'triggered';
+    created: number;
+    firedAt: number | null;
+    firedPrice: number | null;
+}
+
+/** `detail` of the `flashalpha:alert` event (on the chart's container; it bubbles). */
+export interface AlertEventDetail {
+    id: string;
+    symbol: string;
+    target: AlertTarget;
+    /** The target in words: "Price", "Call wall" ... */
+    label: string;
+    condition: AlertCondition;
+    direction: 'up' | 'down';
+    /** The price or the level's value it crossed. */
+    value: number;
+    price: number;
+    trigger: AlertTrigger;
+    /** UTC ISO time. */
+    time: string;
+}
+
 export type LayoutId = '1' | '2v' | '2h' | '3v' | '3h' | '3l' | '3r' | '3t' | '3b' | '4' | '4h' | '4v' | '4l' | '4r' | '4t' | '4b'
     | '4lc' | '4rc' | '4tr';
 
@@ -276,6 +334,12 @@ export interface ChartInstance {
     readonly styles: Record<string, PlotStyle>;
     /** Changes a plot's style, as a layer's options do. */
     setStyle(plotId: string, style: Partial<PlotStyle>): void;
+    /** Copies of the alerts, every symbol (`[]` with `alerts: false`). */
+    readonly alerts: Alert[];
+    /** Adds an alert and returns its copy; throws an `Error` when the spec is not valid, or with `alerts: false`. */
+    addAlert(spec: AlertSpec): Alert;
+    /** Deletes an alert; `true` when one was deleted. Throws with `alerts: false`. */
+    removeAlert(id: string): boolean;
     reload(): Promise<void>;
     destroy(): void;
     /** The lightweight-charts instance, for your own series. */

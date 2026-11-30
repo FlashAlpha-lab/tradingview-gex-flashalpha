@@ -15,8 +15,9 @@ const fullscreenEnabled = () => !!(document.fullscreenEnabled || document.webkit
 
 /**
  * The controls, laid out like a TradingView chart. Top toolbar, left: the symbol dropdown with a search box, the interval
- * dropdown, the chart type menu, the Indicators menu (components/indicators.js) and plugin controls; right: Layout (in a
- * chart group: one to four charts, filled by group.js), Settings (appearance, scales, crosshair, status line), Fullscreen,
+ * dropdown, the chart type menu, the Indicators menu (components/indicators.js), the Alert menu (alerts.js fills it;
+ * view.alertsOpen refreshes it on open) and plugin controls; right: Layout (in a chart group: one to four charts, filled by
+ * group.js), Settings (appearance, scales, crosshair, status line), Fullscreen,
  * Take a screenshot, and "Sign up" (no plan: signed out) or the plan's name (signed in).
  * Time bar under the chart: ranges, session, the ET clock and the price scale's % (percent), log and auto buttons. On phones the plugins' toolbar controls move into the
  * Indicators menu ("more") and the clock is hidden. view.api (set once the chart's methods exist) receives the clicks;
@@ -27,6 +28,24 @@ export function createToolbar(view) {
   const extraControls = [];                  // [element, placeholder] for controls that move on narrow widths
   /** Keeps `el` (already in the toolbar) where it is on wide charts; on narrow ones it goes into the Indicators menu. */
   const movable = el => { const mark = document.createComment('fac'); el.after(mark); extraControls.push([el, mark]); };
+  /**
+   * Until the chart is ready (its first load answered: the bars, or why there are none), the controls that act on its data
+   * wait: Indicators, Alert, Take a screenshot and the plugins' toolbar controls are disabled and faded (.fac-wait), so a
+   * reader cannot pick layers, set an alert or save a picture of an empty chart. The symbol, interval, chart type, range,
+   * session, Settings, Layout and Fullscreen work at once. Once ready, a chart stays ready (a new symbol does not wait again).
+   */
+  const toolbarControls = [];                // the plugins' controls put in the toolbar (addControl 'toolbar')
+  function markWait(el, wait) {
+    el.classList.toggle('fac-wait', wait);
+    if ('disabled' in el) el.disabled = wait;
+    else if (wait) el.setAttribute('inert', ''); else el.removeAttribute('inert');
+    if (wait) el.setAttribute('aria-busy', 'true'); else el.removeAttribute('aria-busy');
+  }
+  function syncReady() {
+    const wait = !state.answered;
+    for (const el of [$('.fac-ind-menu > button'), $('.fac-alerts > button'), $('[data-a="screenshot"]'), ...toolbarControls])
+      if (el) markWait(el, wait);
+  }
   const clock = $('.fac-clock');
   const tick = () => { clock.textContent = fmtClock.format(new Date()) + ' ET'; };
   const clockTimer = clock ? setInterval(tick, 1000) : null;
@@ -41,7 +60,11 @@ export function createToolbar(view) {
     const spacer = $('.fac-bar > .fac-spacer'), more = $('.fac-more');
     if (!spacer) return false;
     const box = group && $('.fac-dialog') ? group.inputs : more;
-    if (where === 'toolbar' || !box) { spacer.before(el); if (more) movable(el); return true; }
+    if (where === 'toolbar' || !box) {
+      spacer.before(el); if (more) movable(el);
+      toolbarControls.push(el); markWait(el, !state.answered);
+      return true;
+    }
     const field = document.createElement('label');
     field.className = 'fac-field';
     field.innerHTML = `<span>${esc(el.title || '')}</span>`;
@@ -106,6 +129,7 @@ export function createToolbar(view) {
     if (m.dataset.g === 'symbols') openSymbols();
     if (m.dataset.g === 'res') { const at = m.querySelector('.on'); if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }
     if (m.classList.contains('fac-settings')) syncSettings();
+    if (m.classList.contains('fac-alerts') && view.alertsOpen) view.alertsOpen();
   }
   for (const m of menus) {
     m.querySelector('button').onclick = e => {
@@ -262,6 +286,7 @@ export function createToolbar(view) {
   /** Shown once the first load answered (a member's plan comes with it), so a member never sees "Sign up" flash. */
   function renderAccount() {
     renderFeed();
+    syncReady();
     if (!account || !state.answered) return;
     // Without a key (signed out) "Sign up", even when the chart API names a plan for the keyless answer ("free").
     const plan = state.plan != null && !state.noKey ? String(state.plan).toLowerCase() : null;
@@ -299,6 +324,8 @@ export function createToolbar(view) {
     renderDisplay();
     renderAccount();
   }
+
+  syncReady();                               // waiting until the first load answers (renderAccount syncs again then)
 
   return {
     addControl,

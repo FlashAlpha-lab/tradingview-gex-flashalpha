@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 — 2026-11-30
+
+- **Alerts** (the **🔔 Alert** menu after Indicators, option `alerts`, on by default): an alert on the price, the call wall, the put wall,
+  the gamma flip or max pain; Crossing, Crossing up or Crossing down; Only once or Once per minute. Checked in the
+  reader's browser while the chart is open, from the chart's own data, so an alert matches the line drawn. A fire shows a
+  toast, plays a short sound, can show a browser notification and sends a **`flashalpha:alert`** event on the container
+  (it bubbles). A price alert draws a dashed **Alert** line. Remembered in localStorage (`storageKey` + `:alerts`), one
+  list for the charts of a layout. While an alert watches the symbol on screen, a hidden tab keeps its live connection
+  and its refresh. Methods `addAlert(spec)`, `removeAlert(id)`, `alerts`.
+- **Indicators, Alert and Take a screenshot wait until the chart is ready:** until its first load answers (the bars, or
+  why there are none) they are disabled and faded, and so are the plugins' toolbar controls. The symbol, interval, chart
+  type, range, session, Settings, Layout and Fullscreen work at once. A chart stays ready when the symbol changes.
+
 ## 1.2.1 — 2026-11-27
 
 - README: new section **Which symbols are covered?** with the symbols the chart API lists, how far back their bars go,

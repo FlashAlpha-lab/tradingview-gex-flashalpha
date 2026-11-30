@@ -78,6 +78,7 @@ chart API with your FlashAlpha API key.
 - [Options](#options)
 - [Methods](#methods)
 - [Several charts (layouts)](#several-charts-layouts)
+- [Alerts](#alerts)
 - [Events](#events)
 - [Core layers and FlashAlpha layers](#core-layers-and-flashalpha-layers)
 - [Keep your API key safe](#keep-your-api-key-safe)
@@ -341,6 +342,8 @@ The indicators run on a full TradingView-style chart:
   right; auto scale; invert; price label and last price line), Crosshair (free, magnet on the close or on OHLC, hidden)
   and Status line (legend, volume).
 - **Layouts:** one to four charts side by side, each with its own interval and indicators (19 layouts).
+- **Alerts** on the price, the call wall, the put wall, the gamma flip or max pain, checked in the reader's browser while
+  the chart is open: a toast, a sound and an optional browser notification. See [Alerts](#alerts).
 - **Auto-refresh** every 60 seconds, and optional live streaming of candles and levels over WebSocket (the `live`
   option).
 - **More history as you drag** to the left edge of the chart.
@@ -371,6 +374,18 @@ How far back the bars go (each symbol's `first_bar` in `/v1/symbols`):
   and T.
 - **From 2018-01-02:** 38 symbols, all except the 18 above and META.
 - **From 2022-01-31:** META.
+
+How far back the indicators go (all 57 symbols unless named):
+
+| Indicator | From |
+|---|---|
+| GEX Levels on daily charts (call wall, put wall, gamma flip, max pain, Net GEX) | 2017-01-03; META 2022-01-31 |
+| Intraday GEX Levels, the Net GEX pane, the strike heatmap and the GEX profile | 2021-09 (every 5 minutes for the last 12 months, every 15 minutes before that); SPX 2022-01, META 2022-01-31. Earlier years are being added. |
+| Level events | 2025-11-21 for SPY, QQQ, AAPL, MSFT, TSLA; SPX 2026-01-16; 2026-03-20 for AMD, AMZN, DIA, GLD, GOOGL, IWM, NFLX, NVDA, TLT, XLE, XLF, XLK |
+| Metrics pane | 2026-11-10 |
+| Expiry heatmap | 2026-11 for SPY, SPX, QQQ, AAPL, MSFT and TSLA |
+
+When symbols or history are added, this section is updated in the next release.
 
 To check a symbol before you mount the chart:
 
@@ -678,6 +693,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `baseUrl` | Same origin | Chart API root URL: `https://charts.flashalpha.com`, or your proxy. |
 | `refresh` | `60` | Seconds between refreshes. `0` turns refresh off. |
 | `live` | `false` | `true` draws 1m to 1h candles and levels live from the chart API's WebSocket (`/v1/live`, FlashAlpha chart API only). While it is connected the refresh runs every 5 minutes; while it is down the chart refreshes as usual. |
+| `alerts` | `true` | The **🔔 Alert** menu after Indicators. `false` turns alerts off. See [Alerts](#alerts). |
 | `theme` | `dark` | `dark`, `light`, or `auto` (follows the reader's system setting). |
 | `background` | Per theme | Background color. A dark color is used with the dark theme and a light color with the light theme; the other theme keeps its own background, so the text stays readable when the reader switches theme. A color given other than as hex or `rgb()` (a name, `hsl()`, `var()`) is used with both. You can also set the CSS variable `--fac-bg`. |
 | `upgradeUrl` | FlashAlpha pricing | Where locked layers, the Upgrade box and the plan name in the toolbar link. |
@@ -711,6 +727,7 @@ chart.destroy();
 | `setTheme(theme)` | `dark`, `light` or `auto`. |
 | `setStyle(plotId, style)` / `styles` | Change a plot's colour, width, line style or visibility, as a layer's options do. |
 | `layers`, `plan` | The layers drawn, and the key's plan from the last answer (`null` before it). |
+| `addAlert(spec)` / `removeAlert(id)` / `alerts` | Add or delete an alert, and the alerts stored. See [Alerts](#alerts). |
 | `reload()` | Load the window again. |
 | `destroy()` | Remove the chart. A chart whose element leaves the page stops refreshing by itself. |
 | `chart` | The Lightweight Charts instance, for your own series. |
@@ -745,6 +762,38 @@ chart.setLayout('4');          // 2 x 2
 chart.charts[1].setResolution('1m');
 chart.focus(1);                // the toolbar now acts on the second chart
 ```
+
+## Alerts
+
+The **🔔 Alert** menu, after Indicators, sets alerts, like TradingView's: when the price crosses a price you type, or one of the levels
+the chart draws (call wall, put wall, gamma flip, max pain). The chart checks them **in the reader's browser**, from the
+data it already has (each live candle with `live: true`, else each refresh), so an alert matches the line on the chart.
+They run only while a page with the chart is open; nothing is sent to a server.
+
+- **Condition:** Crossing (either way), Crossing up or Crossing down. A condition that is already true when you create
+  the alert does not fire: the price has to cross.
+- **Trigger:** Only once (the alert then stops; **Restart** arms it again) or Once per minute.
+- **A level alert follows the level:** when the call wall moves, the alert compares with the new wall. Levels have values
+  on 1m to 1h with a plan that includes GEX Levels (Basic and up); on 1d and 1w a level alert waits.
+- **On a fire:** a toast over the chart, a short sound (Sound, on by default), a browser notification if you turn
+  **Browser notification** on and allow it, and a `flashalpha:alert` event.
+- A price alert draws a dashed **Alert** line on the price scale while it is active.
+- Only the alerts of the symbol on screen are checked; the others wait for their symbol. Up to 20 alerts.
+- While an alert watches the symbol on screen, a hidden tab keeps its live connection and its refresh.
+- Alerts are remembered in localStorage (`storageKey` + `:alerts`), shared by the charts of a layout; with
+  `storage: false` they last as long as the page.
+
+```js
+const a = chart.addAlert({ target: 'price', value: 600, condition: 'up' });       // SPY crosses up 600
+chart.addAlert({ target: 'putWall', condition: 'down', trigger: 'minute' });     // the put wall, every time (once a minute)
+chart.removeAlert(a.id);
+console.log(chart.alerts);  // [{ id, symbol, target, condition, value, trigger, status, created, firedAt, firedPrice }]
+```
+
+`addAlert` takes `{ target, condition, value, trigger, symbol }`: `target` is `'price'` (default, with `value`),
+`'callWall'`, `'putWall'`, `'flip'` or `'maxPain'`; `condition` `'crossing'` (default), `'up'` or `'down'`; `trigger`
+`'once'` (default) or `'minute'`; `symbol` defaults to the symbol on screen. It throws an `Error` when the alert is not
+valid. Alerts need a page open: to be told while you are away, use the FlashAlpha API's alerts (email and webhooks).
 
 | Member | Description |
 |---|---|
@@ -790,6 +839,16 @@ source. On your own site, count the clicks with the event instead:
 ```js
 el.addEventListener('flashalpha:upgrade', e => {
   gtag('event', 'cta_click', { cta_name: `chart-${e.detail.campaign}-${e.detail.content}`, destination_url: e.detail.href });
+});
+```
+
+When an [alert](#alerts) fires, the chart dispatches `flashalpha:alert` on the container. It bubbles; `event.detail` is
+`{ id, symbol, target, label, condition, direction, value, price, trigger, time }`: `direction` is `'up'` or `'down'`,
+`value` the price or level crossed, `price` the price then, `time` a UTC ISO time. For example, send it to your server:
+
+```js
+el.addEventListener('flashalpha:alert', e => {
+  navigator.sendBeacon('/my-alerts', JSON.stringify(e.detail));
 });
 ```
 

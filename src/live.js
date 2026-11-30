@@ -24,9 +24,10 @@ export function liveUrl(baseUrl, origin) {
 /**
  * Keeps one connection open for one symbol at a time. onMessage gets snap, bar, levels and error messages; onState gets
  * 'up' (welcome: {mode, delay, plan}), 'down' (lost: it reconnects, or stays off after a fatal error, `off: true`).
- * set(symbol) subscribes (and unsubscribes the previous one); close() ends it for good.
+ * set(symbol) subscribes (and unsubscribes the previous one); close() ends it for good. `keepOpen()`: while it returns true
+ * a hidden tab keeps its connection (the chart has an active alert); asked again every HIDDEN_MS.
  */
-export function createLive({ url, key, WebSocket: WS, onMessage, onState, doc, random = Math.random }) {
+export function createLive({ url, key, WebSocket: WS, onMessage, onState, doc, random = Math.random, keepOpen = null }) {
   let ws = null, up = false, symbol = null, tries = 0, stopped = false, paused = false;
   let retry = null, watchdog = null, hiddenTimer = null;
   const send = (sock, msg) => { try { sock.send(JSON.stringify(msg)); } catch (e) { /* closing: the reconnect resends */ } };
@@ -78,15 +79,20 @@ export function createLive({ url, key, WebSocket: WS, onMessage, onState, doc, r
     retry = setTimeout(connect, wait);
   }
 
-  /** Hidden for HIDDEN_MS: closed (no background tab holds a connection all day); visible again: opened at once. */
+  /**
+   * Hidden for HIDDEN_MS: closed (no background tab holds a connection all day), unless keepOpen() says an alert needs it
+   * (asked again after another HIDDEN_MS); visible again: opened at once.
+   */
+  const pause = () => {
+    if (keepOpen && keepOpen()) { hiddenTimer = setTimeout(pause, HIDDEN_MS); return; }
+    paused = true; clearTimeout(retry);
+    const sock = ws; ws = null; clearTimeout(watchdog);
+    if (sock) { drop(sock); if (up) { up = false; onState('down', { was: true, off: false }); } }
+  };
   const onVisibility = () => {
     if (doc.hidden) {
       clearTimeout(hiddenTimer);
-      hiddenTimer = setTimeout(() => {
-        paused = true; clearTimeout(retry);
-        const sock = ws; ws = null; clearTimeout(watchdog);
-        if (sock) { drop(sock); if (up) { up = false; onState('down', { was: true, off: false }); } }
-      }, HIDDEN_MS);
+      hiddenTimer = setTimeout(pause, HIDDEN_MS);
     } else {
       clearTimeout(hiddenTimer);
       if (paused) { paused = false; tries = 0; connect(); }

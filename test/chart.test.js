@@ -509,7 +509,8 @@ describe('mount', () => {
     c().crosshair.forEach(fn => fn({ time: null, point: null }));
     assert.equal(overlay.data.focus, null, 'off the chart: nothing veiled');
     assert.equal(el.querySelector('.fac-keys'), null, 'nothing next to Indicators');
-    assert.equal(el.querySelector('.fac-ind-menu').nextElementSibling.className, 'fac-spacer');
+    assert.equal(el.querySelector('.fac-ind-menu').nextElementSibling.className, 'fac-menu fac-alerts', 'then the Alert menu');
+    assert.equal(el.querySelector('.fac-alerts').nextElementSibling.className, 'fac-spacer');
     chart.destroy();
     const bare = host();
     const c2 = open(bare, { source: hourlySource(), resolution: '1h', days: 3, controls: false }).chart;
@@ -1583,6 +1584,58 @@ describe('layer plugins', () => {
     await tick();
     assert.deepEqual(chart.layers, []);
     assert.equal(fold(), null, 'no indicator line: no fold button');
+    chart.destroy();
+  });
+});
+
+describe('controls that wait until the chart is ready', () => {
+  /** fakeSource whose first bars() answer waits for release(); `error`: that answer is an error instead. */
+  function heldSource(error) {
+    const s = fakeSource();
+    const bars = s.bars;
+    let release;
+    const held = new Promise(r => { release = r; });
+    let first = true;
+    s.bars = (...a) => {
+      if (!first) return bars(...a);
+      first = false;
+      return held.then(() => (error ? { error } : bars(...a)));
+    };
+    s.release = () => release();
+    return s;
+  }
+  const waits = el => ['.fac-ind-menu > button', '.fac-alerts > button', '[data-a="screenshot"]'].map(sel => el.querySelector(sel).disabled);
+
+  it('Indicators, Alert and the screenshot are off until the first load answers; the rest works at once', async () => {
+    const el = host(), source = heldSource();
+    const { chart } = open(el, { source, layouts: false });
+    await tick();
+    assert.deepEqual(waits(el), [true, true, true]);
+    assert.ok(el.querySelector('.fac-ind-menu > button').classList.contains('fac-wait'));
+    el.querySelector('.fac-ind-menu > button').click();
+    el.querySelector('.fac-alerts > button').click();
+    assert.equal(el.querySelectorAll('.fac-menu.open').length, 0, 'no menu opens');
+    assert.equal(el.querySelector('[data-g="res"] > button').disabled, false, 'the interval works');
+    assert.equal(el.querySelector('.fac-settings > button').disabled, false, 'Settings works');
+    source.release();
+    await tick();
+    assert.deepEqual(waits(el), [false, false, false]);
+    assert.ok(!el.querySelector('.fac-ind-menu > button').classList.contains('fac-wait'));
+    el.querySelector('.fac-alerts > button').click();
+    assert.ok(el.querySelector('.fac-alerts').classList.contains('open'), 'the Alert menu opens now');
+    await chart.setSymbol('SPY');
+    assert.deepEqual(waits(el), [false, false, false], 'ready stays ready on a new symbol');
+    chart.destroy();
+  });
+
+  it('a first load that fails also ends the wait (the reader can pick another symbol or see the locked layers)', async () => {
+    const el = host(), source = heldSource('api_key_required');
+    const { chart } = open(el, { source, layouts: false });
+    await tick();
+    assert.deepEqual(waits(el), [true, true, true]);
+    source.release();
+    await tick();
+    assert.deepEqual(waits(el), [false, false, false]);
     chart.destroy();
   });
 });

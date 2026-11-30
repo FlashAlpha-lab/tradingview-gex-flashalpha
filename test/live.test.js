@@ -431,3 +431,43 @@ describe('feed label and the built-in source window', () => {
     a.destroy();
   });
 });
+
+describe('alerts on the live lane', () => {
+  it('a live bar crossing a price alert fires it at once', async () => {
+    const { chart, ws, el } = await openLive();
+    const fired = [];
+    el.addEventListener('flashalpha:alert', e => fired.push(e.detail));
+    const a = chart.addAlert({ value: 250, condition: 'up' });            // the newest live close is 248 (minute 20:47)
+    assert.equal(fired.length, 0);
+    ws.server({ t: 'bar', s: 'SPY', bar: liveBar(47, { close: 251, high: 252 }) });
+    assert.equal(fired.length, 1);
+    assert.equal(fired[0].id, a.id);
+    assert.equal(fired[0].price, 251);
+    assert.equal(chart.alerts[0].status, 'triggered');
+    chart.destroy();
+  });
+
+  it('a hidden tab keeps its socket while keepOpen() is true, and closes it after 60 s once it is false', t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const doc = { hidden: false, fn: null, addEventListener(e, fn) { this.fn = fn; }, removeEventListener() {} };
+    let keep = true;
+    const states = [];
+    const live = createLive({ url: 'ws://example.com/v1/live', key: 'k', WebSocket: MockSocket, doc, random: () => 0,
+      onMessage() {}, onState: s => states.push(s), keepOpen: () => keep });
+    t.mock.timers.tick(1);                                                // connect, then the socket opens
+    const ws = lastSocket();
+    ws.server({ t: 'welcome', mode: 'live', delay: 0, plan: null, hb: 15 });
+    assert.deepEqual(states, ['up']);
+    doc.hidden = true; doc.fn();
+    // The server pings every 15 s in real life: one every 30 s keeps the idle watchdog (40 s) quiet here.
+    t.mock.timers.tick(30000); ws.server({ t: 'ping', ts: 1 });
+    t.mock.timers.tick(30000); ws.server({ t: 'ping', ts: 2 });
+    assert.equal(ws.readyState, 1, 'kept open at 60 s: an alert needs it');
+    assert.equal(lastSocket(), ws);
+    keep = false;
+    t.mock.timers.tick(30000); ws.server({ t: 'ping', ts: 3 });
+    t.mock.timers.tick(30000);
+    assert.equal(ws.readyState, 3, 'closed at the next check once no alert needs it');
+    live.close();
+  });
+});

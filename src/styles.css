@@ -110,6 +110,9 @@
 .fac-menu > button.fac-icon { padding: 0; color: var(--fac-muted, #8a909c); }
 .fac-icon:hover, .fac-menu.open > button.fac-icon { background: var(--fac-line, #262a33); color: var(--fac-text, #d6d9e0); }
 .fac-icon[hidden], .fac-account[hidden] { display: none; }
+/* A control that waits until the chart is ready (its first load answered): faded, no hover, no click. */
+.fac-wait, .fac-menu > button.fac-wait:hover, .fac-icon.fac-wait:hover { opacity: .45; cursor: progress; background: none; }
+.fac-menu > button.fac-wait:hover { color: var(--fac-text, #d6d9e0); }
 .fac-ttl { padding: 2px 6px 6px; font-weight: 600; }
 .fac-sec { padding: 8px 6px 2px; color: var(--fac-muted, #8a909c); font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .fac-ttl + .fac-sec { padding-top: 0; }
@@ -269,6 +272,49 @@
   border-radius: 4px; background: none; color: var(--fac-text, #d6d9e0); cursor: pointer; }
 .fac-lay-row button:hover { background: var(--fac-line, #262a33); }
 .fac-lay-row button.on { background: var(--fac-text, #d6d9e0); color: var(--fac-bg, #0f1115); }
+/* Alerts: the "🔔 Alert" menu after Indicators (a badge with the active alerts of the symbol on screen), its panel, the
+   toasts over the price pane. */
+.fac-alerts > button { display: inline-flex; align-items: center; gap: 4px; }
+.fac-alerts > button svg { width: 16px; height: 16px; flex: none; }
+.fac-al-badge { min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #f59e0b;
+  color: #111; font-size: 10px; font-weight: 700; line-height: 14px; text-align: center; }
+.fac-alerts .fac-panel { min-width: 270px; max-width: 330px; }
+.fac-al-sym { color: var(--fac-muted, #8a909c); font-weight: 400; }
+.fac-al-form { display: flex; flex-direction: column; gap: 4px; }
+.fac-al-value[hidden] { display: none; }
+.fac-al-form input[type=number] { width: 100%; box-sizing: border-box; margin: 0;
+  padding: 3px 6px; border: 1px solid var(--fac-line, #262a33); border-radius: 6px; background: transparent;
+  color: var(--fac-text, #d6d9e0); font: inherit; box-shadow: none; }
+.fac-al-add { margin: 4px 6px 0; padding: 5px 10px; border: 0; border-radius: 6px; background: var(--fac-accent, #4f8cff); color: #fff;
+  font: inherit; font-weight: 600; cursor: pointer; }
+.fac-al-add:hover { filter: brightness(1.1); }
+.fac-al-err { padding: 0 6px; color: #ef5350; font-size: 11px; white-space: normal; }
+.fac-al-err:empty, .fac-al-hint:empty { display: none; }
+.fac-al-list { display: flex; flex-direction: column; gap: 2px; max-height: 200px; overflow-y: auto; }
+.fac-al-row { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 4px; }
+.fac-al-row:hover { background: var(--fac-line, #262a33); }
+.fac-al-row.off .fac-al-txt { opacity: .6; }
+.fac-al-txt { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.fac-al-txt > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fac-al-st { color: var(--fac-muted, #8a909c); font-size: 11px; }
+.fac-al-btn { flex: none; padding: 2px 8px; border: 1px solid var(--fac-line, #262a33); border-radius: 4px; background: none;
+  color: var(--fac-text, #d6d9e0); font: inherit; font-size: 11px; cursor: pointer; }
+.fac-al-btn:hover { border-color: var(--fac-accent, #4f8cff); }
+.fac-al-del { width: 26px; height: 24px; flex: none; }
+.fac-al-del svg { width: 15px; height: 15px; }
+.fac-al-hint, .fac-al-note { padding: 2px 6px; color: var(--fac-muted, #8a909c); font-size: 11px; white-space: normal; }
+.fac-al-note { margin-top: 4px; border-top: 1px solid var(--fac-line, #262a33); padding-top: 6px; }
+.fac-al-toasts { position: absolute; top: 34px; right: 64px; z-index: 6; display: flex; flex-direction: column; gap: 6px;
+  max-width: min(360px, calc(100% - 16px)); pointer-events: none; }
+.fac-al-toast { display: flex; gap: 8px; align-items: flex-start; padding: 8px 6px 8px 10px; border: 1px solid #f59e0b; border-radius: 6px;
+  background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); box-shadow: 0 4px 16px var(--fac-shadow, rgba(0,0,0,0.4));
+  pointer-events: auto; }
+.fac-al-msg b { display: block; font-weight: 600; }
+.fac-al-sub { display: block; color: var(--fac-muted, #8a909c); font-size: 11px; }
+.fac-al-x { margin-left: auto; padding: 0 4px; border: 0; background: none; color: var(--fac-muted, #8a909c); font-size: 16px;
+  line-height: 1; cursor: pointer; }
+.fac-al-x:hover { color: var(--fac-text, #d6d9e0); }
+.fac-narrow .fac-al-toasts { top: 8px; left: 8px; right: 8px; max-width: none; }
 /* The page's own form styles: the chart styles its select lists, symbol search and colour inputs, and leaves checkboxes,
    radios and the native look of those controls to the browser. Site-wide form resets restyle them on a host page
    (@tailwindcss/forms: appearance none, a white 16 px box with a blue tick, a blue focus ring; Tailwind preflight: no

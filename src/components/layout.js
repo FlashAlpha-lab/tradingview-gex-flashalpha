@@ -16,7 +16,10 @@ export const ICONS = {
   trash: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
   chevron: svg('<path d="m6 14 6-6 6 6"/>'),
+  bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
 };
+/** The Alerts menu's button, after Indicators: the bell and "Alert" (alerts.js adds the count of active alerts after it). */
+export const ALERT_LABEL = `${ICONS.bell}<span>Alert</span>`;
 /** Chart type icons (the chart type menu, like TradingView's). */
 export const TYPE_ICONS = {
   candles: svg('<path d="M8 3v18M16 5v14"/><rect x="5.5" y="7" width="5" height="9" rx=".5" fill="currentColor"/><rect x="13.5" y="9" width="5" height="6" rx=".5" fill="currentColor"/>'),
@@ -31,9 +34,9 @@ export const TYPE_ICONS = {
 const options = list => list.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 
 /**
- * The chart's markup, laid out like a TradingView chart: the top toolbar (symbol search, interval, chart type and Indicators
- * on the left; Settings, Fullscreen, screenshot, Live / delayed and Sign up / the plan on the right), the chart body with the
- * legend, the empty-state cover and the Upgrade box, the time bar (ranges; session, ET clock and the price scale's % log
+ * The chart's markup, laid out like a TradingView chart: the top toolbar (symbol search, interval, chart type, Indicators and
+ * Alert on the left; Settings, Fullscreen, screenshot, Live / delayed and Sign up / the plan on the right), the chart body with
+ * the legend, the empty-state cover, the Upgrade box and the alert toasts, the time bar (ranges; session, ET clock and the price scale's % log
  * auto on the right); the top and the time bar follow
  * options.controls. The indicator Settings dialog covers the chart when open. Then the credit line (options.brand).
  */
@@ -49,10 +52,10 @@ export function createLayout(o) {
         <div class="fac-menu fac-dd fac-type" data-g="type"><button type="button" class="fac-dd-btn" aria-haspopup="listbox" aria-expanded="false" title="Chart type" aria-label="Chart type"><span class="fac-dd-val"></span></button>
           <div class="fac-panel"><div class="fac-list" role="listbox" aria-label="Chart type"></div></div></div>
         ${o.exposure ? '<div class="fac-menu fac-ind-menu"><button type="button" aria-haspopup="true" aria-expanded="false" title="Indicators"><i class="fac-fx">ƒx</i> Indicators ▾</button><div class="fac-panel"><div class="fac-ind-list"></div><div class="fac-more"></div></div></div>' : ''}
+        ${o.alerts !== false ? `<div class="fac-menu fac-alerts"><button type="button" aria-haspopup="true" aria-expanded="false" title="Alerts">${ALERT_LABEL}</button><div class="fac-panel"></div></div>` : ''}
         <span class="fac-spacer"></span><span class="fac-status"></span>
         <div class="fac-right">
-          ${o.layoutMenu ? '<div class="fac-menu fac-layouts"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Layout" aria-label="Layout"></button><div class="fac-panel"></div></div>' : ''}
-          <div class="fac-menu fac-settings"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Settings" aria-label="Settings">${ICONS.settings}</button>
+          ${o.layoutMenu ? '<div class="fac-menu fac-layouts"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Layout" aria-label="Layout"></button><div class="fac-panel"></div></div>' : ''}          <div class="fac-menu fac-settings"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Settings" aria-label="Settings">${ICONS.settings}</button>
             <div class="fac-panel"><div class="fac-ttl">Settings</div>
               <div class="fac-sec">Appearance</div>
               <label class="fac-field"><span>Theme</span><select data-s="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="auto">Auto (system)</option></select></label>
@@ -76,7 +79,7 @@ export function createLayout(o) {
           ${o.account ? '<a class="fac-account" target="_blank" rel="noopener" hidden></a>' : ''}
         </div></div>` : ''}
       <div class="fac-body"><div class="fac-canvas"></div><div class="fac-legend"></div><div class="fac-pane-lgs"></div><div class="fac-empty"></div>
-        <div class="fac-upsell" hidden></div>${brandLink(o)}</div>
+        <div class="fac-upsell" hidden></div>${o.alerts !== false ? '<div class="fac-al-toasts" aria-live="polite"></div>' : ''}${brandLink(o)}</div>
       ${o.controls ? `<div class="fac-timebar"><div class="fac-group" data-g="range"></div><span class="fac-spacer"></span>
         <div class="fac-group" data-g="session"></div><span class="fac-clock" title="US Eastern time"></span>
         <div class="fac-group fac-scale-btns" data-g="scale"></div></div>` : ''}

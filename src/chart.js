@@ -19,6 +19,7 @@ import { createScreenshot } from './components/screenshot.js';
 import { createIndicators } from './components/indicators.js';
 import { CORE_INDICATOR, levelsPlugin } from './plugins/levels.js';
 import { bucketOf, createLive, foldBars, foldLevels, liveUrl, percentile } from './live.js';
+import { createAlerts, levelOf, memoryKey } from './alerts.js';
 
 /**
  * Indicators (the Indicators menu), in the order their first layer comes. A layer belongs to the indicator its plugin
@@ -81,7 +82,7 @@ export function mountChart(container, options, hooks = {}) {
     symbol: null, resolution: '5m', days: null, session: 'rth', layers: [],
     controls: true, symbolButtons: true, exposure: true, source: null, baseUrl: '', apiKey: null, refresh: 60, background: null,
     brand: null, theme: 'dark', upgradeUrl: UPGRADE_URL, signupUrl: SIGNUP_URL, account: true, debug: false, note: NOTE,
-    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false,
+    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true,
   }, options || {});
   const { groups, homes } = buildIndicators(plugins);
   const plotDefs = new Map(groups.flatMap(g => g.plots.map(p => [p.id, p])));
@@ -354,6 +355,18 @@ export function mountChart(container, options, hooks = {}) {
   const legend = createLegend(view, chart);
   const upsell = createUpsell(view);
   const emptyState = createEmptyState(view);
+  /**
+   * Alerts in the reader's browser (alerts.js), checked after every draw and every live bar: the newest bar's close against
+   * a price or a level of the newest exposure row (intraday only: 1d/1w have no exposure rows). The list is stored under
+   * `storageKey:alerts` (a chart group passes its own `alertsKey`); with storage off it lives in memory.
+   */
+  const alerts = createAlerts(view, {
+    LW, candles: () => candles,
+    key: store ? String(o.alertsKey || store + ':alerts') : (o.alertsKey && String(o.alertsKey).startsWith('mem:') ? o.alertsKey : memoryKey()),
+    price: () => { const b = data.bars[data.bars.length - 1]; return b && b.close != null ? b.close : null; },
+    level: target => (intraday() ? levelOf(raw.charts.exposure, target) : null),
+  });
+  view.alertsOpen = alerts.open;
 
   // Plugin panes under the price take a fifth of the chart each; re-applied on every resize because the container may
   // still be 0 px tall when a pane is added.
@@ -668,6 +681,7 @@ export function mountChart(container, options, hooks = {}) {
     }
     liveRender();                                         // a reload never sets a live candle back
     legend.render(null, null);
+    alerts.check();
   }
 
   /**
@@ -753,7 +767,8 @@ export function mountChart(container, options, hooks = {}) {
       return;
     }
     if (!live.conn) live.conn = createLive({ url: liveUrl(o.baseUrl, global.location && global.location.origin), key: o.apiKey,
-      WebSocket: global.WebSocket, doc: global.document, onMessage: liveMessage, onState: liveState });
+      WebSocket: global.WebSocket, doc: global.document, onMessage: liveMessage, onState: liveState,
+      keepOpen: () => alerts.running() });             // a hidden tab keeps its socket while an alert watches this symbol
     if (live.symbol !== state.symbol) { live.symbol = state.symbol; live.parts.clear(); live.newest = -Infinity; live.key = null; live.barAt = 0; }
     if (live.key !== liveKey()) {
       live.key = liveKey(); live.seeded = false; live.seedFailAt = 0;
@@ -853,7 +868,7 @@ export function mountChart(container, options, hooks = {}) {
       const t = etTime(start);
       if (t >= from && liveBar(t, start, foldBars(list))) drawn++;
     }
-    if (drawn) legend.render(null, null);
+    if (drawn) { legend.render(null, null); alerts.check(); }
   }
 
   /** One bucket's bar in place: the last bar updated or a new one added, an older one with historicalUpdate. */
@@ -966,10 +981,17 @@ export function mountChart(container, options, hooks = {}) {
     get styles() { return JSON.parse(JSON.stringify(styles)); },
     /** Changes a plot's style, as the indicator Settings do, e.g. setStyle('callWall', { color: '#00ff00', lineWidth: 2 }). */
     setStyle(id, style) { view.setStyle(id, style || {}); },
+    /** Copies of the alerts (every symbol): { id, symbol, target, condition, value, trigger, status, created, firedAt, firedPrice }. */
+    get alerts() { return alerts.list(); },
+    /** Adds an alert: { target, condition, value, trigger, symbol } (see README, Alerts); returns its copy, throws when not valid. */
+    addAlert: spec => alerts.add(spec),
+    /** Deletes an alert by id; true when one was deleted. */
+    removeAlert: id => alerts.remove(id),
     reload: () => load(),
     destroy() {
       destroyed = true; state.loading++;
       clearInterval(timer);
+      alerts.destroy();
       liveStop();
       toolbar.destroy();
       theme.destroy();
@@ -982,7 +1004,8 @@ export function mountChart(container, options, hooks = {}) {
   for (const { h } of handles)
     for (const [name, fn] of Object.entries(h.methods || {})) if (!(name in api) && typeof fn === 'function') api[name] = fn;
 
-  // Auto-refresh: every `refresh` seconds while the page is visible (0 = off).
+  // Auto-refresh: every `refresh` seconds while the page is visible (0 = off), and in a hidden tab while an alert watches
+  // the symbol on screen (alerts.running()).
   // Skipped while a load is running, so a refresh never replaces a load the user started.
   // A chart whose element left the page (a single-page app moved on) stops itself instead of polling with the key.
   // While bars of this symbol come by the socket (one in the last 2 minutes) it refreshes only every 5 minutes; a socket
@@ -990,7 +1013,7 @@ export function mountChart(container, options, hooks = {}) {
   const timer = o.refresh > 0 ? setInterval(() => {
     if (!root.isConnected) { api.destroy(); return; }
     if (live.up && Date.now() - live.barAt < 120e3 && Date.now() - lazy.newerAt < 300e3) return;
-    if (!document.hidden && !pending && state.noData !== 'unknown_symbol' && !(hooks.hidden && hooks.hidden())) load({ keepView: true });
+    if ((!document.hidden || alerts.running()) && !pending && state.noData !== 'unknown_symbol' && !(hooks.hidden && hooks.hidden())) load({ keepView: true });
   }, o.refresh * 1000) : null;
 
   (async () => {
