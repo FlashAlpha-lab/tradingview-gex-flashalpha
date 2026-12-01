@@ -150,6 +150,12 @@ export interface MountOptions {
      * chart is open, kept in localStorage under `storageKey` + `:alerts`. `false` turns them off. Default `true`.
      */
     alerts?: boolean;
+    /**
+     * The "?" button at the right of the toolbar (the Chart guide panel: Quick start, a card per indicator, the toolbar's
+     * controls) and the ⓘ next to each indicator in the Indicators menu that opens its card. `false` leaves them out (the
+     * menu's summaries and the legend's ⓘ stay). Default `true`.
+     */
+    guide?: boolean;
     /** Default `dark`. */
     theme?: Theme;
     /**
@@ -281,6 +287,29 @@ export interface Alert {
     created: number;
     firedAt: number | null;
     firedPrice: number | null;
+}
+
+/** What a `flashalpha:guide` event reports (the reader used the chart's help: the guide, an ⓘ, the tour). */
+export type GuideAction = 'guide_open' | 'info_open' | 'learn_more' | 'turn_on' | 'turn_off' | 'tour_offer'
+    | 'tour_offer_dismiss' | 'tour_start' | 'tour_step' | 'tour_exit' | 'tour_done';
+
+/** `detail` of the `flashalpha:guide` event (on the chart's container; it bubbles). Fields beyond `action` and `symbol` come with some actions only. */
+export interface GuideEventDetail {
+    action: GuideAction;
+    symbol: string | null;
+    /** guide_open: 'toolbar' | 'menu'; info_open, learn_more: 'legend' | 'guide'; turn_on / turn_off: 'guide' | 'tour'; tour_start: 'offer'. */
+    from?: string;
+    /** The indicator's name (info_open, learn_more, turn_on, turn_off, guide_open from the menu). */
+    indicator?: string | null;
+    /** info_open: 'click' | 'hover'; tour_offer_dismiss: 'not_now' | 'close'; tour_exit: 'close' | 'escape'. */
+    how?: string;
+    /** learn_more: the docs link. */
+    href?: string;
+    /** tour_step, tour_exit: the step (1, 2, …) and its id ('symbol', 'indicators', 'legend', 'alert', 'guide'). */
+    step?: number;
+    id?: string;
+    /** tour_start, tour_step, tour_exit, tour_done: how many steps the tour has. */
+    steps?: number;
 }
 
 /** `detail` of the `flashalpha:alert` event (on the chart's container; it bubbles). */
@@ -467,6 +496,20 @@ export interface PluginHandle {
     methods?: Record<string, (...args: any[]) => unknown>;
 }
 
+/** An indicator's guide (`LayerPlugin.guide`). Every field is optional. */
+export interface IndicatorGuide {
+    /** One line under the indicator's name in the Indicators menu. */
+    summary?: string;
+    /** What it is: the first line of its ⓘ and of its card. */
+    what?: string;
+    /** "How to read": short lines (colours, markers, what they mean). */
+    read?: string[];
+    /** A limit to know (delay, intervals it draws on), muted. */
+    caveat?: string;
+    /** "Learn more ↗": the indicator's docs page (opens in a new tab). */
+    docs?: string;
+}
+
 export interface LayerPlugin {
     /** The indicator (Indicators menu group) the layers belong to; plugins with the same name share one. Default: `name`, else the first layer's label. */
     indicator?: string;
@@ -481,6 +524,11 @@ export interface LayerPlugin {
     defaults?: string[];
     /** The lowest plan per layer id; a layer without one is never locked. */
     plans?: Record<string, Plan>;
+    /**
+     * What an indicator shows, per indicator name: its summary in the Indicators menu, its ⓘ in the legend, its card in the
+     * Chart guide. Several plugins can fill one indicator's guide: the first one's fields win, `read` lines add up.
+     */
+    guide?: Record<string, IndicatorGuide>;
     /** The API layers to request for the enabled ids. */
     apiLayers?(ctx: PluginContext): string[];
     /** Once per chart, before the candle series exists: series added here are drawn behind the candles. */

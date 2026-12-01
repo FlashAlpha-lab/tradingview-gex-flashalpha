@@ -6,7 +6,7 @@ candlestick chart. Above zero it is green (dealers long gamma), below zero red (
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Basic** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
-![Net GEX pane under a SPY 1-hour chart, green above zero and red below zero, with the strike heatmap behind the candles](../../assets/gex-strike-heatmap-net-gex-pane.png)
+![Net GEX pane under a SPY 5-minute chart over five sessions, red below zero and green above zero, with net GEX and its change since the previous session in the legend](../../assets/net-gex-pane.png)
 
 ---
 

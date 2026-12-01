@@ -168,3 +168,10 @@ export function host() {
 
 /** ET-as-UTC chart time of a UTC ISO time in November (EST, UTC-5). */
 export const chartTime = iso => Date.parse(iso) / 1000 - 5 * 3600;
+
+/** The text of a legend node as the reader sees it: without the ⓘ texts (in the DOM, shown on hover or click only). */
+export function shown(node) {
+  const c = node.cloneNode(true);
+  c.querySelectorAll('.fac-tip').forEach(x => x.remove());
+  return c.textContent;
+}

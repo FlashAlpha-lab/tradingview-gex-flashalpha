@@ -46,6 +46,17 @@ Open the **Indicators** menu, press the options button (⚙) of **GEX Levels**, 
 0DTE and **Open interest** to Live. The choice applies to every GEX indicator on the chart. From code, the same is
 `chart.setExposure({ scope: 'zero_dte', basis: 'live' })`.
 
+## FAQ
+
+**Why do the previous-session levels disappear with 0DTE or Live?**
+They cover all expiries on settled open interest, so they hide while 0DTE or Live is on.
+
+**Why are there no 0DTE levels today?**
+Days without a same-day expiry have no 0DTE levels.
+
+**Does the setting change every indicator?**
+Yes. Expiries and Open interest apply to every GEX indicator on the chart: the call wall, put wall, gamma flip, 0DTE magnet, net GEX, strike heatmap and GEX profile.
+
 ---
 
 Related: [GEX Levels](gex-levels.md) · [Strike heatmap and GEX profile](gex-by-strike.md) · [Greeks and 0DTE metrics](metrics-pane.md) ·

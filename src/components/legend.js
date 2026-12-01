@@ -1,6 +1,7 @@
 import { big, esc, num } from '../util.js';
 import { dayOf, sessionOf } from '../time.js';
 import { ICONS } from './layout.js';
+import { tipHtml } from './guide.js';
 
 const change = (v, p, fmt = num) => typeof v !== 'number' || typeof p !== 'number' || v === p ? ''
   : ` <span class="ch">(${v > p ? '+' : '−'}${esc(fmt(Math.abs(v - p)))})</span>`;
@@ -55,8 +56,7 @@ export function createLegend(view, chart) {
   function part(p) {
     if (!p) return '';
     if (typeof p !== 'object') return `<span>${esc(p)}</span>`;
-    if (p.info != null) return `<button type="button" class="fac-lg-info" data-tip="${tips++}" aria-label="${esc(p.about ? 'About ' + p.about : 'About')}">${ICONS.info}`
-      + `<span class="fac-tip" role="tooltip">${esc(p.info)}</span></button>`;
+    if (p.info != null) return infoButton(p.about, esc(p.info));
     if (Array.isArray(p.ramp)) return `<span class="fac-lg-ramp"${p.title ? ` title="${esc(p.title)}"` : ''}><span>${esc(p.from || '')}</span>`
       + `<i style="background:linear-gradient(90deg, ${p.ramp.map(c => esc(c)).join(', ')})"></i><span>${esc(p.to || '')}</span></span>`;
     if (p.text != null) return `<span class="fac-lg-note"${p.title ? ` title="${esc(p.title)}"` : ''}>${esc(p.text)}</span>`;
@@ -65,6 +65,13 @@ export function createLegend(view, chart) {
     return keyItem(esc(p.label), p.value, p.prev, p.cls || '', p.color || (st && st.color) || '',
       typeof p.format === 'function' ? p.format : num, p.note || '');
   }
+
+  /**
+   * An ⓘ: the button (named "About <about>" for screen readers) and its text (`html`) beside it, shown on hover or click
+   * (so the text can hold a link: "Learn more ↗").
+   */
+  const infoButton = (about, html) => `<span class="fac-lg-info" data-tip="${tips++}" data-about="${esc(about || '')}"><button type="button" class="fac-lg-ib" `
+    + `aria-label="${esc(about ? 'About ' + about : 'About')}">${ICONS.info}</button><span class="fac-tip" role="tooltip">${html}</span></span>`;
 
   /** True for an ⓘ part ({ info }): it goes right after the indicator's name. */
   const isInfo = p => !!p && typeof p === 'object' && p.info != null;
@@ -89,7 +96,7 @@ export function createLegend(view, chart) {
    * not (its levels are the row's). `at` is { time, y }: the bar and the crosshair's y in the price pane (null when the
    * pointer is off the chart), so a part can follow the pointer on the same line. A part of a layer that does not show
    * values in the status line (its `layer`, else its plot's layer) is left out. A hidden indicator (👁: not drawn, still
-   * on) shows its title only, dimmed, where it was. The ⓘ parts come right after the title, before the values.
+   * on) shows its title only, dimmed, where it was. The ⓘ comes right after the title, before the values.
    */
   function groupLine(gr, g, prev, at) {
     if (gr.hidden) return `<div class="sub lv fac-lg-off">${title(gr.name, gr.id, true)}</div>`;
@@ -103,7 +110,10 @@ export function createLegend(view, chart) {
       view.callFor(gr.plugins.filter(p => p !== view.corePlugin), 'legendLevels', { time: at.time }, parts, null, gr.name, at);
     }
     const kept = parts.filter(p => !gr.statusOff.has(layerOf(p))), infos = kept.filter(isInfo);
-    const items = infos.map(part)
+    // An indicator with a guide has one ⓘ, there even when its line has no values: the guide, then what its plugins say
+    // about the data in view (their { info } parts). Without one, each { info } part is an ⓘ of its own.
+    const tipItems = gr.guide ? [infoButton(gr.name, tipHtml(gr.guide, infos.map(p => String(p.info))))] : infos.map(part);
+    const items = tipItems
       .concat(g && gr.plugins.includes(view.corePlugin) ? [keyItem('Spot', g.spot && g.spot.last, prev && prev.spot && prev.spot.last)] : [])
       .concat(kept.filter(p => !isInfo(p)).map(part)).filter(Boolean);
     return `<div class="sub lv">${title(gr.name, gr.id)}${items.join('')}</div>`;
@@ -208,7 +218,26 @@ export function createLegend(view, chart) {
     const info = e.target.closest && e.target.closest('.fac-lg-info');
     if (!info && openTip == null) return;
     openTip = info && info.dataset.tip !== openTip ? info.dataset.tip : null;
+    if (openTip != null && info.dataset.about) view.track('info_open', { indicator: info.dataset.about, from: 'legend', how: 'click' });
     showTip();
+  });
+  // An ⓘ read on hover: the pointer stayed INFO_DWELL ms on it (a pass over it is not counted), once per indicator in
+  // INFO_REPEAT ms (the legend is drawn again under a still pointer).
+  const INFO_DWELL = 600, INFO_REPEAT = 30e3;
+  let hoverOn = null, hoverTimer = null;
+  const hovered = new Map();                // indicator -> when its hover was counted
+  root.addEventListener('mouseover', e => {
+    const info = e.target.closest && e.target.closest('.fac-lg-info');
+    const name = info ? info.dataset.about || null : null;
+    if (name === hoverOn) return;
+    clearTimeout(hoverTimer);
+    hoverOn = name;
+    if (!name) return;
+    hoverTimer = setTimeout(() => {
+      if (Date.now() - (hovered.get(name) || -Infinity) < INFO_REPEAT) return;
+      hovered.set(name, Date.now());
+      view.track('info_open', { indicator: name, from: 'legend', how: 'hover' });
+    }, INFO_DWELL);
   });
   // Escape on the document: the legend is drawn again on every crosshair move, so the ⓘ that was clicked (and focused) is
   // gone by then and the key goes to the page. Removed once the chart is (its root out of the page).
@@ -220,7 +249,7 @@ export function createLegend(view, chart) {
     if (openTip == null && !info) return;
     openTip = null;
     showTip();
-    if (info) info.blur();                // a focused ⓘ shows its text too (:focus-visible)
+    if (info && typeof f.blur === 'function') f.blur();     // a focused ⓘ shows its text too (:focus-visible)
   }
   doc.addEventListener('keydown', onKey);
 

@@ -205,19 +205,93 @@
 /* Indicators the key's plan does not include: their names and the link to upgrade (or to sign up). */
 .fac-lg-up { pointer-events: auto; color: var(--fac-accent, #4f8cff); font-weight: 600; text-decoration: none; }
 .fac-lg-up:hover { text-decoration: underline; }
-/* An ⓘ in a legend line: its text shows under it on hover, and stays open after a click until a click elsewhere. */
-.fac-lg-info { pointer-events: auto; position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--fac-muted, #8a909c); cursor: help; }
-.fac-lg-info svg { width: 14px; height: 14px; }
-.fac-lg-info:hover, .fac-lg-info.fac-tip-open { color: var(--fac-text, #d6d9e0); }
-.fac-lg-info:focus { outline: none; }
-.fac-lg-info:focus-visible { outline: 1px solid var(--fac-accent, #4f8cff); }
+/* An ⓘ in a legend line: its text shows under it on hover, and stays open after a click until a click elsewhere. The text
+   is beside the button (not in it), so it can hold a link; a strip over its top keeps the hover while the pointer moves
+   down onto it. */
+.fac-lg-info { pointer-events: auto; position: relative; display: inline-flex; align-items: center; }
+.fac-lg-ib { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0;
+  border: 0; border-radius: 50%; background: none; color: var(--fac-muted, #8a909c); cursor: help; }
+.fac-lg-ib svg { width: 14px; height: 14px; }
+.fac-lg-info:hover .fac-lg-ib, .fac-lg-info.fac-tip-open .fac-lg-ib { color: var(--fac-text, #d6d9e0); }
+.fac-lg-ib:focus { outline: none; }
+.fac-lg-ib:focus-visible { outline: 1px solid var(--fac-accent, #4f8cff); }
 .fac-lg-info .fac-tip { display: none; position: absolute; top: 100%; left: 0; z-index: 5; margin-top: 6px; width: max-content;
-  max-width: 320px; padding: 8px 10px; border: 1px solid var(--fac-line, #262a33); border-radius: 6px; background: var(--fac-bg, #0f1115);
-  color: var(--fac-text, #d6d9e0); font-size: 12px; font-weight: 400; line-height: 1.45; text-align: left; white-space: pre-line;
-  box-shadow: 0 4px 14px var(--fac-shadow, rgba(0, 0, 0, 0.4)); }
-.fac-lg-info:hover .fac-tip, .fac-lg-info.fac-tip-open .fac-tip { display: block; }
-.fac-lg-info:focus-visible .fac-tip { display: block; }
+  max-width: 340px; max-height: 360px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--fac-line, #262a33);
+  border-radius: 6px; background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); font-size: 12px; font-weight: 400;
+  line-height: 1.45; text-align: left; white-space: pre-line; cursor: auto; box-shadow: 0 4px 14px var(--fac-shadow, rgba(0, 0, 0, 0.4)); }
+.fac-lg-info .fac-tip::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }
+.fac-narrow .fac-lg-info .fac-tip { max-width: 280px; }
+.fac-lg-info:hover .fac-tip, .fac-lg-info.fac-tip-open .fac-tip, .fac-lg-info .fac-tip:focus-within { display: block; }
+.fac-lg-info:has(.fac-lg-ib:focus-visible) .fac-tip { display: block; }
+/* An indicator's guide (components/guide.js), in its ⓘ and in its card in the chart guide: what it is, "How to read" as a
+   list, its caveat (muted), what the plugins say about the data in view, "Learn more ↗". */
+.fac-gd-what, .fac-gd-live { display: block; }
+.fac-gd-h { display: block; margin-top: 6px; color: var(--fac-muted, #8a909c); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.fac-gd-list > span { display: block; position: relative; padding-left: 12px; }
+.fac-gd-list > span::before { content: '•'; position: absolute; left: 2px; color: var(--fac-muted, #8a909c); }
+.fac-gd-note { display: block; margin-top: 6px; color: var(--fac-muted, #8a909c); }
+.fac-tip-more, .fac-gd-more { display: inline-block; margin-top: 6px; color: var(--fac-accent, #4f8cff); font-weight: 600; text-decoration: none; }
+.fac-tip-more:hover, .fac-gd-more:hover { text-decoration: underline; }
+/* Indicators menu: an indicator's one-line summary under its name, and its ⓘ (its card in the chart guide). */
+.fac-ind-desc { max-width: 290px; margin: 0 0 2px 22px; color: var(--fac-muted, #8a909c); font-size: 11px; line-height: 1.35; white-space: normal; }
+.fac-ind-about { color: var(--fac-muted, #8a909c); }
+/* The chart guide: a panel over the right of the chart's body (the whole body on phones), the chart usable beside it. */
+.fac-guide { position: absolute; top: 0; right: 0; bottom: 0; z-index: 12; display: flex; flex-direction: column; width: min(360px, 100%);
+  border-left: 1px solid var(--fac-line, #262a33); background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0);
+  box-shadow: -6px 0 20px var(--fac-shadow, rgba(0, 0, 0, 0.4)); }
+.fac-guide[hidden] { display: none; }
+.fac-narrow .fac-guide { width: 100%; border-left: 0; }
+.fac-right [data-a="guide"][aria-expanded="true"] { color: var(--fac-accent, #4f8cff); }
+.fac-gd-head { display: flex; align-items: center; gap: 8px; padding: 8px 8px 4px 14px; font-size: 14px; }
+.fac-gd-head b { flex: 1; min-width: 0; }
+.fac-gd-head .fac-icon { font-size: 20px; line-height: 1; }
+.fac-gd-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 14px 14px; line-height: 1.45; }
+.fac-gd-steps { margin: 0 0 10px; padding-left: 20px; }
+.fac-gd-steps li { margin-bottom: 8px; }
+.fac-gd-steps li b { display: block; }
+.fac-gd-steps li span { color: var(--fac-muted, #8a909c); }
+.fac-gd-link { padding: 0; border: 0; background: none; color: var(--fac-accent, #4f8cff); font: inherit; font-weight: 600; cursor: pointer; }
+.fac-gd-link:hover { text-decoration: underline; }
+.fac-gd-card { padding: 10px 0; border-bottom: 1px solid var(--fac-line, #262a33); scroll-margin-top: 4px; }
+.fac-gd-card:first-child { padding-top: 0; }
+.fac-gd-card:last-child { border-bottom: 0; }
+.fac-gd-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.fac-gd-card-head b { flex: 1; min-width: 0; font-size: 13px; }
+.fac-gd-act { flex: none; padding: 2px 10px; border: 1px solid var(--fac-accent, #4f8cff); border-radius: 12px; background: none;
+  color: var(--fac-accent, #4f8cff); font: inherit; font-size: 11px; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.fac-gd-act.on { border-color: var(--fac-line, #262a33); color: var(--fac-muted, #8a909c); }
+/* The card an ⓘ in the Indicators menu opened, picked out. */
+.fac-gd-focus { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 6px; background: rgba(79, 140, 255, 0.1); }
+/* The tour (components/tour.js): the one-time offer at the bottom left of the chart's body, then a box per step beside the
+   control it is about (fixed: the toolbar of a chart group sits outside the chart), the control ringed. */
+.fac-tour-offer { position: absolute; left: 8px; bottom: 36px; z-index: 11; display: flex; flex-direction: column; gap: 4px;
+  width: min(280px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--fac-line, #262a33); border-radius: 8px;
+  background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); font-size: 12px; line-height: 1.45;
+  box-shadow: 0 6px 20px var(--fac-shadow, rgba(0, 0, 0, 0.4)); }
+.fac-tour-offer b { padding-right: 20px; font-size: 13px; }
+.fac-tour-offer span { color: var(--fac-muted, #8a909c); }
+.fac-tour-x { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; font-size: 18px; line-height: 1; }
+.fac-tour { position: fixed; z-index: 2147483000; width: min(280px, calc(100vw - 16px)); padding: 10px 12px; border: 1px solid var(--fac-accent, #4f8cff);
+  border-radius: 8px; background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); font: 12px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+  box-shadow: 0 8px 28px var(--fac-shadow, rgba(0, 0, 0, 0.45)); }
+.fac-tour p { margin: 4px 0 8px; color: var(--fac-muted, #8a909c); }
+.fac-tour-head { display: flex; align-items: center; min-height: 20px; }
+.fac-tour-head .fac-tour-x { position: static; margin-left: auto; }
+.fac-tour-n { color: var(--fac-muted, #8a909c); font-size: 11px; }
+.fac-tour-ttl { display: block; font-size: 13px; }
+.fac-tour-note { display: block; margin-bottom: 8px; }
+.fac-tour-note a { color: var(--fac-accent, #4f8cff); font-weight: 600; }
+.fac-tour-btns { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.fac-tour-btns button, .fac-tour-act { padding: 4px 12px; border: 1px solid var(--fac-line, #262a33); border-radius: 6px; background: none;
+  color: var(--fac-text, #d6d9e0); font: inherit; cursor: pointer; }
+.fac-tour-btns button:hover, .fac-tour-act:hover { border-color: var(--fac-accent, #4f8cff); }
+.fac-tour-btns .fac-primary, .fac-tour-act { border-color: var(--fac-accent, #4f8cff); background: var(--fac-accent, #4f8cff); color: #fff; }
+.fac-tour-act { margin-bottom: 8px; }
+.fac-tour-target { border-radius: 6px; box-shadow: 0 0 0 2px var(--fac-accent, #4f8cff); }
+.fac-gd-bar { margin: 0; }
+.fac-gd-bar dt { margin-top: 8px; font-weight: 600; }
+.fac-gd-bar dt:first-child { margin-top: 0; }
+.fac-gd-bar dd { margin: 0; color: var(--fac-muted, #8a909c); }
 /* A colour scale in a legend line: its two ends' values either side of the gradient (hover: what it means). */
 .fac-lg-ramp { pointer-events: auto; cursor: help; display: inline-flex; align-items: center; gap: 4px; color: var(--fac-muted, #8a909c); font-size: 11px; }
 .fac-lg-ramp i { display: inline-block; width: 72px; height: 8px; border-radius: 2px; border: 1px solid var(--fac-line, #262a33); }

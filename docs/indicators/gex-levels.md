@@ -7,7 +7,7 @@ regime tinted behind the candles.
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Basic** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
-![SPY 1-hour chart with GEX Levels: call wall, put wall, gamma flip and max pain lines, the gamma regime tint and the net GEX pane](../../assets/gex-levels-walls-gamma-flip.png)
+![SPY 5-minute chart over five sessions with GEX Levels: the call wall, put wall, gamma flip, max pain and 0DTE magnet lines, the gamma regime tint behind the candles and each level's value in the legend](../../assets/gex-levels-call-wall-put-wall-gamma-flip.png)
 
 ---
 

@@ -14,6 +14,8 @@ const STYLES = [['solid', 'Solid'], ['dotted', 'Dotted'], ['dashed', 'Dashed']];
  * layer's switch, under the indicator's name, and its options); a layer above the key's plan is a 🔒 link to the upgrade page
  * with the plan it needs on the right (the layers open to the key's plan carry no plan label). An indicator groups layers that can need
  * different plans, so its name carries none: the layers above the reader's plan are what the upgrade sells.
+ * Under each indicator's name its guide's one-line summary, and beside it an ⓘ that opens its card in the chart guide
+ * (components/guide.js), locked or not.
  * The indicator has no options of its own: each open layer has an options button (gear) that opens its dialog.
  * Inputs: the layer's switch, and the indicator's options (the plugins' controls from ctx.addControl), shared by all its
  * layers. Style: the layer's plots (visible, colour, width, line style; a plot with no layer shows under every layer of
@@ -62,15 +64,21 @@ export function createIndicators(view) {
 
   function renderList() {
     if (!list) return;
-    // A layer row: its switch (or 🔒 link), then its options button while it is open to the key's plan.
-    const row = (g, k, l, bold) => `<div class="fac-ind-row">${layerRow(k, l, bold)}${view.locked(k) ? ''
+    // The indicator's ⓘ (its card in the chart guide, when the chart has one) and its one-line summary under its name: what
+    // it shows, also on a 🔒 row (what the upgrade gives).
+    const about = g => g.guide && view.guide && view.$('.fac-guide')
+      ? `<button type="button" class="fac-icon fac-ind-about" data-about="${esc(g.id)}" title="What it shows" aria-label="About ${esc(g.name)}">${ICONS.info}</button>` : '';
+    const summary = g => g.guide && g.guide.summary ? `<div class="fac-ind-desc">${esc(g.guide.summary)}</div>` : '';
+    // A layer row: its switch (or 🔒 link), the indicator's ⓘ on a one-row indicator, then its options button while it is
+    // open to the key's plan.
+    const row = (g, k, l, bold) => `<div class="fac-ind-row">${layerRow(k, l, bold)}${bold ? about(g) : ''}${view.locked(k) ? ''
       : `<button type="button" class="fac-icon" data-settings="${esc(k)}" title="Options" aria-label="${esc(l)} options">${ICONS.settings}</button>`}</div>`;
     // An indicator with one layer is one row, like TradingView: its switch is the layer's, named after the indicator. One
     // with several has its name and switch, then a row per layer.
     list.innerHTML = view.groups.map(g => g.layers.length === 1
-      ? `<div class="fac-ind fac-ind-one" data-ind="${esc(g.id)}">${row(g, g.layers[0][0], g.name, true)}</div>`
+      ? `<div class="fac-ind fac-ind-one" data-ind="${esc(g.id)}">${row(g, g.layers[0][0], g.name, true)}${summary(g)}</div>`
       : `<div class="fac-ind" data-ind="${esc(g.id)}">
-      <div class="fac-ind-head"><label><input type="checkbox" data-group> <b>${esc(g.name)}</b></label></div>
+      <div class="fac-ind-head"><label><input type="checkbox" data-group> <b>${esc(g.name)}</b></label>${about(g)}</div>${summary(g)}
       <div class="fac-ind-layers">${g.layers.map(([k, l]) => row(g, k, l)).join('')}</div></div>`).join('');
     list.querySelectorAll('.fac-ind').forEach(box => {
       const g = view.groups.find(x => x.id === box.dataset.ind);
@@ -84,6 +92,7 @@ export function createIndicators(view) {
         sw.onchange = e => toggleGroup(g, e.target.checked, e.target);
       }
       box.querySelectorAll('[data-settings]').forEach(b => { b.onclick = () => { view.closeMenus(); openSettings(g.id, b.dataset.settings); }; });
+      box.querySelectorAll('[data-about]').forEach(b => { b.onclick = () => view.guide.open(g.id); });
       box.querySelectorAll('input[data-layer]').forEach(i => { i.onchange = () => view.api.setLayers(layersFrom(box, g)); });
     });
   }

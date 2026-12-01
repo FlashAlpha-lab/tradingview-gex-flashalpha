@@ -1,4 +1,4 @@
-import { chartTime, fakeLW, fakeSource, host, hourlySource, observers, sessionData, tick } from './helpers.js';
+import { chartTime, fakeLW, fakeSource, host, hourlySource, observers, sessionData, shown, tick } from './helpers.js';
 import { describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import FlashAlphaChart, { mount, registerLayers, setLicenseKey } from '../src/index.js';
@@ -41,7 +41,7 @@ describe('mount', () => {
     assert.equal(series[9].data.length, 78);
     // the session closes above the call wall at 13:40 ET (see 'marks a wall the price closes through'), not shown by default
     // ("Call wall broken" off); each wall and the flip with its distance from spot
-    assert.match(el.querySelector('.fac-legend').textContent,
+    assert.match(shown(el.querySelector('.fac-legend')),
       /SPX.*Spot 5,076\.50Call wall 5,050\.00 \(−0\.5%\)Put wall 4,950\.00 \(−2\.5%\)Gamma flip 4,990\.00 \(−1\.7%\)Max pain 5,000\.00/);
     chart.destroy();
     assert.equal(c().removed, true);
@@ -131,13 +131,13 @@ describe('mount', () => {
     chart.destroy();
   });
 
-  it('has Settings, Fullscreen, screenshot and Sign up on the right; the plan name once signed in', async () => {
+  it('has Chart guide, Settings, Fullscreen, screenshot and Sign up on the right; the plan name once signed in', async () => {
     const el = host();
     const { chart } = open(el, { layouts: false });
     const right = el.querySelector('.fac-bar .fac-right');
     assert.equal(right.querySelector('.fac-account').hidden, true, 'nothing before the first answer');
     await tick();
-    assert.deepEqual([...right.querySelectorAll('button')].map(b => b.title), ['Settings', 'Fullscreen', 'Take a screenshot']);
+    assert.deepEqual([...right.querySelectorAll('button')].map(b => b.title), ['Chart guide', 'Settings', 'Fullscreen', 'Take a screenshot']);
     const signup = right.querySelector('.fac-account');
     assert.equal(signup.hidden, false);
     assert.equal(signup.textContent, 'Sign up');
@@ -192,7 +192,7 @@ describe('mount', () => {
     const a = line.querySelector('a.fac-lg-up');
     assert.equal(a.target, '_blank');
     assert.match(a.href, /^https:\/\/flashalpha\.com\/pricing\?.*utm_content=legend/);
-    assert.doesNotMatch(el.querySelector('.fac-legend').textContent, /none yet in this window/, 'not the "no levels yet" reason');
+    assert.doesNotMatch(shown(el.querySelector('.fac-legend')), /none yet in this window/, 'not the "no levels yet" reason');
     await chart.setLayers([]);
     assert.equal(el.querySelector('.fac-legend .fac-lg-gated'), null, 'gone with the indicator');
     chart.destroy();
@@ -482,7 +482,7 @@ describe('mount', () => {
     const el = host();
     const { c, chart } = open(el, { source: hourlySource(), resolution: '1h', days: 3, layers: ['levels'] });
     await tick();
-    const legend = el.querySelector('.fac-legend .lv').textContent;
+    const legend = shown(el.querySelector('.fac-legend .lv'));
     // the price climbs one a bar: by the last bar it has closed above the day's call wall (breaks not shown by default);
     // each level with its distance from spot, then its change vs the previous session
     assert.match(legend, /^GEX LevelsSpot [\d,.]+ \(\+[\d.]+\)Call wall [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)Put wall [\d,.]+ \(−[\d.]+%\) \(−1\.00\)Gamma flip [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)As of ([A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d\d ET$/,
@@ -597,7 +597,7 @@ describe('mount', () => {
     const { c, chart } = open(el, { layers: ['levels'] });
     await tick();
     c().crosshair.forEach(fn => fn({ time: chartTime('2026-11-13T14:35:00Z'), point: { x: 0, y: 0 } }));
-    assert.match(el.querySelector('.fac-legend').textContent, /Gamma flip \(unverified\) 4,990\.00/);
+    assert.match(shown(el.querySelector('.fac-legend')), /Gamma flip \(unverified\) 4,990\.00/);
     chart.destroy();
   });
 
@@ -613,7 +613,7 @@ describe('mount', () => {
     assert.deepEqual([chart.styles.callWallBroken.visible, chart.styles.putWallBroken.visible], [false, false]);
     assert.ok(call.data.every(p => !p.color), 'not faded');
     assert.deepEqual(LW.markerSets[0].markers, []);
-    assert.doesNotMatch(el.querySelector('.fac-legend').textContent, /broken/);
+    assert.doesNotMatch(shown(el.querySelector('.fac-legend')), /broken/);
     chart.setStyle('callWallBroken', { visible: true });
     assert.ok(call.data.filter(p => p.time < at).every(p => !p.color), 'unbroken before the break: the plot colour');
     assert.ok(call.data.filter(p => p.time >= at).every(p => p.color === 'rgba(5, 150, 105, 0.35)'), 'faded from the break on');
@@ -623,9 +623,9 @@ describe('mount', () => {
     assert.deepEqual(set.markers, [{ time: at, position: 'aboveBar', shape: 'arrowUp', color: '#059669', text: 'Call wall broken 13:40' }]);
     // the legend says "broken" from the break bar on, not before (spot 5,049.5 at 18:35, 5,050.5 at 18:40)
     c().crosshair.forEach(fn => fn({ time: chartTime('2026-11-13T18:35:00Z'), point: { x: 0, y: 0 } }));
-    assert.match(el.querySelector('.fac-legend').textContent, /Call wall 5,050\.00 \(0\.0%\)Put wall/);
+    assert.match(shown(el.querySelector('.fac-legend')), /Call wall 5,050\.00 \(0\.0%\)Put wall/);
     c().crosshair.forEach(fn => fn({ time: at, point: { x: 0, y: 0 } }));
-    assert.match(el.querySelector('.fac-legend').textContent, /Call wall 5,050\.00 \(0\.0%, broken\)Put wall/);
+    assert.match(shown(el.querySelector('.fac-legend')), /Call wall 5,050\.00 \(0\.0%, broken\)Put wall/);
     // the marker takes the option's colour
     chart.setStyle('callWallBroken', { color: '#123456' });
     assert.equal(set.markers[0].color, '#123456');
@@ -642,7 +642,7 @@ describe('mount', () => {
     const el = host();
     const { chart } = open(el, { layers: ['maxpain'] });
     await tick();
-    const line = () => el.querySelector('.fac-legend .lv').textContent;
+    const line = () => shown(el.querySelector('.fac-legend .lv'));
     assert.match(line(), /^GEX LevelsSpot 5,076\.50Max pain 5,000\.00As of \d{1,2}:\d\d ET$/);
     await chart.setLayers(['levels', 'maxpain']);
     await tick();
@@ -661,9 +661,9 @@ describe('mount', () => {
       const chart = mount(el, { symbol: 'SPX', refresh: 0, lightweightCharts: fakeLW(), storage: false, baseUrl: 'https://charts.test',
         apiKey: 'k', layers: ['levels'] });
       await tick(50);
-      assert.match(el.querySelector('.fac-legend .lv').textContent, /Call wall/);
+      assert.match(shown(el.querySelector('.fac-legend .lv')), /Call wall/);
       assert.equal(el.querySelector('.fac-legend .lv .fac-lg-note'), null);
-      assert.doesNotMatch(el.querySelector('.fac-legend').textContent, /Session levels/);
+      assert.doesNotMatch(shown(el.querySelector('.fac-legend')), /Session levels/);
       chart.destroy();
     } finally { globalThis.fetch = realFetch; }
   });
@@ -802,7 +802,7 @@ describe('mount', () => {
         const el = host();
         const { chart } = open(el, { symbol: 'SPY', resolution: '5m', source: liveSource(cfg), layers: ['levels'] });
         await tick();
-        const text = el.querySelector('.fac-legend').textContent;
+        const text = shown(el.querySelector('.fac-legend'));
         chart.destroy();
         return text;
       } finally { mock.timers.reset(); }
@@ -1164,7 +1164,7 @@ describe('indicators', () => {
     flipColor.value = '#123456'; flipColor.dispatchEvent(new window.Event('input'));
     assert.equal(series(c, 'Gamma flip').data[0].color, '#123456', 'the unverified flip points are redrawn');
     set('visible', false);
-    assert.doesNotMatch(el.querySelector('.fac-legend .lv').textContent, /Call wall/, 'a hidden plot leaves the legend');
+    assert.doesNotMatch(shown(el.querySelector('.fac-legend .lv')), /Call wall/, 'a hidden plot leaves the legend');
     const axis = dlg.querySelector('[data-all="axisLabel"]');
     axis.checked = false; axis.dispatchEvent(new window.Event('change'));
     assert.equal(series(c, 'Put wall').applied.at(-1).lastValueVisible, false);
@@ -1200,16 +1200,16 @@ describe('indicators', () => {
     ind(el).querySelector('[data-settings="maxpain"]').click();
     assert.equal(dlg.querySelector('[data-status]').checked, true);
     status(false);
-    assert.doesNotMatch(line().textContent, /Max pain/, 'max pain leaves the legend');
-    assert.match(line().textContent, /Call wall.*Put wall.*Gamma flip/, 'the walls and the flip stay');
+    assert.doesNotMatch(shown(line()), /Max pain/, 'max pain leaves the legend');
+    assert.match(shown(line()), /Call wall.*Put wall.*Gamma flip/, 'the walls and the flip stay');
     dlg.querySelector('[data-ok]').click();
     ind(el).querySelector('[data-settings="levels"]').click();
     assert.equal(dlg.querySelector('[data-status]').checked, true, 'the other layer keeps its own setting');
     status(false);
-    assert.equal(line().textContent, 'GEX Levels', 'no layer shows values: the title only (its buttons stay)');
+    assert.equal(shown(line()), 'GEX Levels', 'no layer shows values: the title only (its buttons stay)');
     dlg.querySelector('[data-cancel]').click();
-    assert.match(line().textContent, /Call wall/, 'Cancel puts it back');
-    assert.doesNotMatch(line().textContent, /Max pain/);
+    assert.match(shown(line()), /Call wall/, 'Cancel puts it back');
+    assert.doesNotMatch(shown(line()), /Max pain/);
     ind(el).querySelector('[data-settings="maxpain"]').click();
     assert.equal(dlg.querySelector('[data-status]').checked, false);
     dlg.querySelector('[data-defaults]').click();
@@ -1224,7 +1224,7 @@ describe('indicators', () => {
     assert.equal(series(c, 'Call wall').applied.findLast(a => 'color' in a).color, '#00ff00');
     assert.equal(chart.styles.callWall.lineWidth, 2);
     chart.setStyle('putWall', { visible: false });
-    assert.doesNotMatch(el.querySelector('.fac-legend .lv').textContent, /Put wall/);
+    assert.doesNotMatch(shown(el.querySelector('.fac-legend .lv')), /Put wall/);
     const btn = el.querySelector('.fac-legend .lv [data-act="settings"]');
     assert.match(el.querySelector('.fac-legend .lv .fac-lg-name').textContent, /GEX Levels/);
     btn.click();
@@ -1310,8 +1310,8 @@ describe('layer plugins', () => {
     assert.equal(el.querySelector('.fac-dialog .fac-field span').textContent, 'Lens');
     assert.equal(el.querySelector('.fac-dialog .fac-dlg-hint'), null, 'one layer: no "every layer" hint');
     el.querySelector('.fac-dialog [data-ok]').click();
-    assert.match(el.querySelector('.fac-legend').textContent, /Gamma flip 4,990\.00 \(−1\.7%\)As of \d{1,2}:\d\d ETTest layerextra/, 'a line per indicator');
-    assert.match(el.querySelector('.fac-legend').textContent, /test line/);
+    assert.match(shown(el.querySelector('.fac-legend')), /Gamma flip 4,990\.00 \(−1\.7%\)As of \d{1,2}:\d\d ETTest layerextra/, 'a line per indicator');
+    assert.match(shown(el.querySelector('.fac-legend')), /test line/);
     assert.equal(chart.ping(), 'pong');
     assert.ok(chart.reload() instanceof Promise, 'a plugin method never replaces a core one');
     chart.destroy();
@@ -1375,7 +1375,7 @@ describe('layer plugins', () => {
     const el2 = host();
     const c2 = open(el2, { source: fakeSource({ plan: 'alpha' }), layers: ['levels', 'vwap2'] }).chart;
     await tick();
-    assert.match(el2.querySelector('.fac-legend .lv').textContent, /Gamma flip 4,990\.00 \(−1\.7%\)As of \d{1,2}:\d\d ETVWAP 4,321\.00/, 'in the indicator\'s legend line');
+    assert.match(shown(el2.querySelector('.fac-legend .lv')), /Gamma flip 4,990\.00 \(−1\.7%\)As of \d{1,2}:\d\d ETVWAP 4,321\.00/, 'in the indicator\'s legend line');
     c2.destroy();
   });
 
@@ -1427,7 +1427,7 @@ describe('layer plugins', () => {
     }
     // legendLevels once per indicator that is on (Pane A is off), with its name
     assert.ok(seen.includes('GEX Levels') && seen.includes('By strike') && !seen.includes('Pane A'));
-    const lines = [...el.querySelectorAll('.fac-legend .lv')].map(x => x.textContent);
+    const lines = [...el.querySelectorAll('.fac-legend .lv')].map(shown);
     assert.ok(lines.some(l => /^By strike.*strike part/.test(l)), 'the part on its own indicator\'s line');
     assert.ok(!lines.some(l => /^GEX Levels.*strike part/.test(l)));
     assert.ok(!lines.some(l => /^Pane A/.test(l)), 'an indicator that is off has no line');
@@ -1459,7 +1459,7 @@ describe('layer plugins', () => {
     const el = host();
     const { chart } = open(el, { layers: ['levels', 'pl'] });
     await tick();
-    const main = [...el.querySelector('.fac-legend').querySelectorAll('.lv')].map(x => x.textContent);
+    const main = [...el.querySelector('.fac-legend').querySelectorAll('.lv')].map(shown);
     assert.ok(main.some(t => /^GEX Levels/.test(t)) && !main.some(t => /Pane ind/.test(t)), 'not on the price pane');
     const panes = [...el.querySelectorAll('.fac-pane-lgs .fac-pane-lg')];
     assert.deepEqual(panes.map(x => [x.dataset.pane, x.textContent]), [['1', 'Pane ind12.50'], ['2', 'Extra pane3.00']]);

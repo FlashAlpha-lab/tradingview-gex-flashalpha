@@ -17,6 +17,8 @@ import { createUpsell } from './components/upsell.js';
 import { createEmptyState } from './components/empty-state.js';
 import { createScreenshot } from './components/screenshot.js';
 import { createIndicators } from './components/indicators.js';
+import { addGuides, createGuide } from './components/guide.js';
+import { createTour } from './components/tour.js';
 import { CORE_INDICATOR, levelsPlugin } from './plugins/levels.js';
 import { bucketOf, createLive, foldBars, foldLevels, liveUrl, percentile } from './live.js';
 import { createAlerts, levelOf, memoryKey } from './alerts.js';
@@ -29,7 +31,7 @@ import { createAlerts, levelOf, memoryKey } from './alerts.js';
  * plugins with a layer in it, a box for option controls, `statusOff`: its layers whose values are left out of the
  * legend (Style tab, "Values in status line"), and `hidden`: turned off with the legend's 👁, its line kept to show it
  * again. `homes` maps each plugin to its own indicator (`indicator`, else the one of its first layer): where its controls
- * go unless it names another.
+ * go unless it names another. `guide`: what the indicator shows, from its plugins' `guide` (components/guide.js).
  */
 function buildIndicators(plugins) {
   const groups = [];
@@ -56,6 +58,7 @@ function buildIndicators(plugins) {
     homes.set(p, home);
     for (const pl of p.plots || []) groupOf(pl.layer ? of(pl.layer) : home.name).plots.push(pl);
   }
+  for (const p of plugins) addGuides(groups, p.guide);
   return { groups, homes };
 }
 
@@ -82,7 +85,7 @@ export function mountChart(container, options, hooks = {}) {
     symbol: null, resolution: '5m', days: null, session: 'rth', layers: [],
     controls: true, symbolButtons: true, exposure: true, source: null, baseUrl: '', apiKey: null, refresh: 60, background: null,
     brand: null, theme: 'dark', upgradeUrl: UPGRADE_URL, signupUrl: SIGNUP_URL, account: true, debug: false, note: NOTE,
-    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true,
+    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true, guide: true,
   }, options || {});
   const { groups, homes } = buildIndicators(plugins);
   const plotDefs = new Map(groups.flatMap(g => g.plots.map(p => [p.id, p])));
@@ -162,9 +165,17 @@ export function mountChart(container, options, hooks = {}) {
     if (a) upgradeEvent(a.getAttribute('data-fac-cta'), a.getAttribute('data-fac-content'), a.href);
   };
   root.addEventListener('click', ctaClick, true);
+  /**
+   * Tells the page what the reader did with the chart's help (the guide, the ⓘ, the tour), so it can measure them: a
+   * `flashalpha:guide` event on the container (it bubbles); `detail` is { action, symbol, ...what the action adds }.
+   */
+  const track = (action, extra) => container.dispatchEvent(new CustomEvent('flashalpha:guide', { bubbles: true,
+    detail: Object.assign({ action, symbol: state.symbol }, extra) }));
   /** What the components share. */
-  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, on, active, intraday,
+  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, on, active, intraday, track,
     frame: () => (hooks.frame && hooks.frame()) || root,
+    /** True for a chart of a group that is not on screen (one chart at a time on narrow screens). */
+    hidden: () => !!(hooks.hidden && hooks.hidden()),
     upgradeHref: what => upgradeHref(o.upgradeUrl, what), signupHref: (what = 'toolbar') => upgradeHref(o.signupUrl, what, 'signup'),
     /** The data-fac-cta / data-fac-content attributes of a Sign up ('signup') or Upgrade link, for ctaClick. */
     ctaAttrs: (what, campaign = 'upgrade') => `data-fac-cta="${esc(campaign)}" data-fac-content="${esc(what || '')}"`,
@@ -202,9 +213,11 @@ export function mountChart(container, options, hooks = {}) {
       }
       return out;
     },
-    indicators: null };
+    indicators: null, guide: null, tour: null };
   const toolbar = createToolbar(view);
   view.indicators = createIndicators(view);
+  view.guide = createGuide(view);
+  view.tour = createTour(view);
 
   const chart = LW.createChart($('.fac-canvas'), {
     autoSize: true,
@@ -528,6 +541,7 @@ export function mountChart(container, options, hooks = {}) {
     updatePlan(c);
     draw(keepView ? 'keep' : 'fit');
     status(`${data.bars.length} bars · ${Math.round(performance.now() - t0)} ms`);
+    if (data.bars.length) view.tour.drawn();          // a first-time reader is offered the tour once the chart shows bars
   }
 
   /**
@@ -992,6 +1006,7 @@ export function mountChart(container, options, hooks = {}) {
       destroyed = true; state.loading++;
       clearInterval(timer);
       alerts.destroy();
+      view.tour.destroy();
       liveStop();
       toolbar.destroy();
       theme.destroy();

@@ -15,6 +15,7 @@ export const ICONS = {
   eyeOff: svg('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/>'),
   trash: svg('<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/>'),
   info: svg('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'),
+  help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.5"/>'),
   chevron: svg('<path d="m6 14 6-6 6 6"/>'),
   bell: svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
 };
@@ -35,7 +36,7 @@ const options = list => list.map(([v, l]) => `<option value="${v}">${l}</option>
 
 /**
  * The chart's markup, laid out like a TradingView chart: the top toolbar (symbol search, interval, chart type, Indicators and
- * Alert on the left; Settings, Fullscreen, screenshot, Live / delayed and Sign up / the plan on the right), the chart body with
+ * Alert on the left; Chart guide (?), Settings, Fullscreen, screenshot, Live / delayed and Sign up / the plan on the right), the chart body with
  * the legend, the empty-state cover, the Upgrade box and the alert toasts, the time bar (ranges; session, ET clock and the price scale's % log
  * auto on the right); the top and the time bar follow
  * options.controls. The indicator Settings dialog covers the chart when open. Then the credit line (options.brand).
@@ -55,6 +56,7 @@ export function createLayout(o) {
         ${o.alerts !== false ? `<div class="fac-menu fac-alerts"><button type="button" aria-haspopup="true" aria-expanded="false" title="Alerts">${ALERT_LABEL}</button><div class="fac-panel"></div></div>` : ''}
         <span class="fac-spacer"></span><span class="fac-status"></span>
         <div class="fac-right">
+          ${o.guide !== false ? `<button type="button" class="fac-icon" data-a="guide" aria-expanded="false" title="Chart guide" aria-label="Chart guide">${ICONS.help}</button>` : ''}
           ${o.layoutMenu ? '<div class="fac-menu fac-layouts"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Layout" aria-label="Layout"></button><div class="fac-panel"></div></div>' : ''}          <div class="fac-menu fac-settings"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="Settings" aria-label="Settings">${ICONS.settings}</button>
             <div class="fac-panel"><div class="fac-ttl">Settings</div>
               <div class="fac-sec">Appearance</div>
@@ -79,7 +81,7 @@ export function createLayout(o) {
           ${o.account ? '<a class="fac-account" target="_blank" rel="noopener" hidden></a>' : ''}
         </div></div>` : ''}
       <div class="fac-body"><div class="fac-canvas"></div><div class="fac-legend"></div><div class="fac-pane-lgs"></div><div class="fac-empty"></div>
-        <div class="fac-upsell" hidden></div>${o.alerts !== false ? '<div class="fac-al-toasts" aria-live="polite"></div>' : ''}${brandLink(o)}</div>
+        <div class="fac-upsell" hidden></div>${o.controls && o.guide !== false ? '<div class="fac-guide" role="region" aria-label="Chart guide" hidden></div>' : ''}${o.alerts !== false ? '<div class="fac-al-toasts" aria-live="polite"></div>' : ''}${brandLink(o)}</div>
       ${o.controls ? `<div class="fac-timebar"><div class="fac-group" data-g="range"></div><span class="fac-spacer"></span>
         <div class="fac-group" data-g="session"></div><span class="fac-clock" title="US Eastern time"></span>
         <div class="fac-group fac-scale-btns" data-g="scale"></div></div>` : ''}

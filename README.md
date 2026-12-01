@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/gex-levels-walls-gamma-flip.png" alt="SPY 1-hour candlestick chart with FlashAlpha GEX Levels: call wall, put wall, gamma flip and max pain lines, the gamma regime tint behind the candles and a net GEX pane under the price" width="900">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/gex-levels-call-wall-put-wall-gamma-flip.png" alt="SPY 5-minute chart over five sessions with GEX Levels: the call wall, put wall, gamma flip, max pain and 0DTE magnet lines, the gamma regime tint behind the candles and each level's value in the legend" width="900">
 </p>
 
 <p align="center">
@@ -169,7 +169,7 @@ Read more: [GEX Levels](https://github.com/FlashAlpha-lab/tradingview-gex-flasha
 ## 2. Net GEX pane
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/gex-strike-heatmap-net-gex-pane.png" alt="Net GEX pane under a SPY 1-hour chart: net dealer gamma exposure in dollars, green above zero and red below zero, with the strike heatmap behind the candles" width="900">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/net-gex-pane.png" alt="Net GEX pane under a SPY 5-minute chart over five sessions, red below zero and green above zero, with net GEX and its change since the previous session in the legend" width="900">
 </p>
 
 Net dealer gamma exposure in dollars, drawn as a line around zero in its own pane under the price: green above zero,
@@ -189,7 +189,7 @@ Read more: [Net GEX](https://github.com/FlashAlpha-lab/tradingview-gex-flashalph
 ## 3. Strike heatmap and GEX profile
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/gex-by-strike-heatmap-profile.png" alt="SPY 1-hour chart with the strike heatmap and the GEX profile: net GEX per strike as a heatmap behind the candles and as horizontal bars at the right edge, green for long gamma strikes and red for short gamma strikes" width="900">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/strike-heatmap.png" alt="Strike heatmap behind a SPY 5-minute chart over five sessions: a band per strike, green for long gamma and red for short gamma, brighter where the exposure is larger" width="900">
 </p>
 
 The full options positioning by strike, on the price axis, in two indicators.
@@ -259,6 +259,10 @@ Read more: [0DTE scope and live OI](https://github.com/FlashAlpha-lab/tradingvie
 
 ## 6. Expected move
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/expected-move-band.png" alt="SPY 5-minute chart with the expected move: a ±1σ band from each session's open, light green above and light red below, with the +1σ and −1σ prices on the price axis and 5 of 8 sessions inside the band in the legend" width="900">
+</p>
+
 The move the options market prices in for each session, drawn from the session's 9:30 ET open: **+1σ** dotted light green,
 **−1σ** dotted light red, and the band between them filled faintly. On weekly bars the band is
 the week's.
@@ -278,6 +282,10 @@ Read more: [Expected move](https://github.com/FlashAlpha-lab/tradingview-gex-fla
 
 ## 7. Expiry heatmap
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/expiry-heatmap-by-expiration.png" alt="Expiry heatmap panel beside a SPY 5-minute chart: net GEX per strike in rows and per expiration in columns, from the 0DTE expiry to nine days out, with totals per strike and per expiration and a line at the last price" width="900">
+</p>
+
 The options positioning near the price, split by expiration: a grid in a panel beside the chart (under it on a phone),
 a row per strike and a column per expiration, each cell coloured by its net GEX, or by delta, vanna or charm exposure.
 
@@ -294,6 +302,10 @@ Read more: [Expiry heatmap](https://github.com/FlashAlpha-lab/tradingview-gex-fl
 ---
 
 ## 8. Level events
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/level-events-gamma-flip-crossings.png" alt="SPY 5-minute chart with level events: Flip markers where the price crossed the gamma flip, open interest change markers on the volume and the legend counting how often the call wall and put wall held" width="900">
+</p>
 
 Markers on the candles for what the price did at the GEX levels, from 1-minute bars: **▼ / ▲** rejected at a level
 (resistance / support), **■** broken, **●** gamma flip crossed, **+γ / −γ** dealers' gamma changed sign and held. Each
@@ -313,6 +325,10 @@ Read more: [Level events](https://github.com/FlashAlpha-lab/tradingview-gex-flas
 ---
 
 ## 9. 0DTE hedging flow
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/0dte-hedging-flow-pane.png" alt="0DTE hedging flow pane under a SPY 5-minute chart: the flow since the open as a line, blue above zero and orange below, the flow of each bar as a histogram and Div markers where the flow and the price diverged" width="900">
+</p>
 
 An estimate of the stock dealers had to buy (above zero, blue) or sell (below zero, orange) since the 9:30 ET open to hedge
 the options on today's expiry traded today, in a pane under the price, with the flow of each bar as a histogram.
@@ -694,6 +710,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `refresh` | `60` | Seconds between refreshes. `0` turns refresh off. |
 | `live` | `false` | `true` draws 1m to 1h candles and levels live from the chart API's WebSocket (`/v1/live`, FlashAlpha chart API only). While it is connected the refresh runs every 5 minutes; while it is down the chart refreshes as usual. |
 | `alerts` | `true` | The **🔔 Alert** menu after Indicators. `false` turns alerts off. See [Alerts](#alerts). |
+| `guide` | `true` | The **?** button at the right of the toolbar: the **Chart guide** panel (Quick start, a card per indicator, the toolbar's controls), the ⓘ next to each indicator in the Indicators menu that opens its card, and the tour offered once to a first-time reader. `false` leaves them out; the one-line summaries in the menu and the ⓘ on the legend stay. The `flashalpha:guide` event measures them (see [Events](#events)). |
 | `theme` | `dark` | `dark`, `light`, or `auto` (follows the reader's system setting). |
 | `background` | Per theme | Background color. A dark color is used with the dark theme and a light color with the light theme; the other theme keeps its own background, so the text stays readable when the reader switches theme. A color given other than as hex or `rgb()` (a name, `hsl()`, `var()`) is used with both. You can also set the CSS variable `--fac-bg`. |
 | `upgradeUrl` | FlashAlpha pricing | Where locked layers, the Upgrade box and the plan name in the toolbar link. |
@@ -764,6 +781,10 @@ chart.focus(1);                // the toolbar now acts on the second chart
 ```
 
 ## Alerts
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/FlashAlpha-lab/tradingview-gex-flashalpha/main/assets/price-alert-line.png" alt="SPY 5-minute chart with a price alert: an orange Alert line at 733.15 on the price axis and the Alert menu showing one alert" width="900">
+</p>
 
 The **🔔 Alert** menu, after Indicators, sets alerts, like TradingView's: when the price crosses a price you type, or one of the levels
 the chart draws (call wall, put wall, gamma flip, max pain). The chart checks them **in the reader's browser**, from the
@@ -849,6 +870,35 @@ When an [alert](#alerts) fires, the chart dispatches `flashalpha:alert` on the c
 ```js
 el.addEventListener('flashalpha:alert', e => {
   navigator.sendBeacon('/my-alerts', JSON.stringify(e.detail));
+});
+```
+
+To measure how readers use the chart's help (the **?** guide, the ⓘ, the tour), the chart dispatches `flashalpha:guide`
+on the container. It bubbles; `event.detail` is `{ action, symbol, ... }`:
+
+| `action` | When | Also in `detail` |
+|---|---|---|
+| `guide_open` | The Chart guide opens | `from`: `'toolbar'` (the **?**) or `'menu'` (an ⓘ in the Indicators menu, with `indicator`) |
+| `info_open` | An ⓘ on the legend is read | `indicator`, `from: 'legend'`, `how`: `'click'`, or `'hover'` (the pointer stayed 600 ms on it; once per indicator in 30 s) |
+| `learn_more` | A **Learn more ↗** link is followed | `indicator`, `from`: `'legend'` or `'guide'`, `href` |
+| `turn_on`, `turn_off` | An indicator is turned on or off from the guide or the tour | `indicator`, `from`: `'guide'` or `'tour'` |
+| `tour_offer` | The tour is offered (once per browser, see below) | |
+| `tour_offer_dismiss` | The offer is closed | `how`: `'not_now'` or `'close'` |
+| `tour_start` | The tour starts | `from: 'offer'`, `steps` (how many) |
+| `tour_step` | A step shows (Back shows one again) | `step` (1, 2, …), `id` (`symbol`, `indicators`, `legend`, `alert`, `guide`), `steps` |
+| `tour_exit` | The reader leaves before the end | `step`, `id` (where they left), `steps`, `how`: `'close'` (×) or `'escape'` |
+| `tour_done` | **Done** on the last step | `steps` |
+
+The tour is offered once to a first-time reader, a moment after the chart first shows bars: a card at the bottom left
+(**Take the tour** / **Not now**). It is remembered in localStorage (`tradingview-gex-flashalpha:tour`) for every chart of
+the site, offered by one chart per page, and not offered with `storage: false` or `guide: false`. Its steps point at the
+symbol and interval, **Indicators** (with **Turn on GEX Levels** in place), the legend, **Alert** and the **?** guide.
+For example, send the events to Google Analytics:
+
+```js
+el.addEventListener('flashalpha:guide', e => {
+  const { action, ...params } = e.detail;
+  gtag('event', 'chart_' + action, params);
 });
 ```
 

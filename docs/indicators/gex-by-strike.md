@@ -8,7 +8,7 @@ the same positioning by expiration.
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Growth** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
-![Strike heatmap and GEX profile on a SPY 1-hour chart: the strike heatmap behind the candles and the GEX profile at the right edge](../../assets/gex-by-strike-heatmap-profile.png)
+![Strike heatmap behind a SPY 5-minute chart over five sessions: a band per strike, green for long gamma and red for short gamma, brighter where the exposure is larger](../../assets/strike-heatmap.png)
 
 ---
 
@@ -32,6 +32,8 @@ Net GEX per strike as horizontal bars at the right edge of the chart.
   session.
 - **Light ticks mark where each strike's bar stood 15 minutes earlier**: you see which strikes are gaining or losing gamma.
 - The legend gives the value of a full bar, for example `GEX profile: full bar $3.16B`.
+
+![GEX profile at the right edge of a SPY 5-minute chart: one horizontal bar per strike, red for short gamma, with the hovered strike's net GEX in the legend](../../assets/gex-profile.png)
 
 ## Lenses: GEX, DEX, VEX, CHEX
 

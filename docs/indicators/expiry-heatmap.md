@@ -7,6 +7,8 @@ shows which expiry a wall comes from: a 0DTE wall is gone after today's close, a
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Growth** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
+![Expiry heatmap panel beside a SPY 5-minute chart: net GEX per strike in rows and per expiration in columns, from the 0DTE expiry to nine days out, with totals per strike and per expiration and a line at the last price](../../assets/expiry-heatmap-by-expiration.png)
+
 ---
 
 ## How to read the grid

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.4.0 — 2026-12-01
+
+- **Chart guide**, in three places from one short text per indicator (plugin field `guide`):
+  - the **Indicators** menu: a one-line summary under each indicator's name (also on a 🔒 one), and an ⓘ that opens its
+    card in the guide;
+  - the **ⓘ on each indicator's legend line**, now on every indicator with a guide (GEX Levels and Net GEX included):
+    what it is, **How to read** (colours and markers), a caveat, what depends on the data in view ("In view": the scale,
+    this session's volatility…), and **Learn more ↗** to the indicator's page in the flashalpha.com docs
+    (`https://flashalpha.com/docs/tradingview-gex-chart/<indicator>`). The long texts of the FlashAlpha indicators' ⓘ
+    are cut down; the details are in the docs;
+  - the **?** button at the right of the toolbar (option `guide`, on by default): a panel with **Quick start**, a card per
+    indicator (with **Turn on** / **Turn off**, or the plan it needs) and what each **toolbar** control does. Escape or ×
+    closes it.
+- **Tour for a first-time reader:** offered once per browser (localStorage `tradingview-gex-flashalpha:tour`), a moment
+  after the chart first shows bars, by one chart per page; not with `storage: false` or `guide: false`. Up to five steps
+  beside the control each is about (ringed): symbol and interval, Indicators (with **Turn on GEX Levels** in place), the
+  legend, Alert, the **?** guide. Back / Next / Done; × or Escape leaves it.
+- **`flashalpha:guide` event** on the container, to measure the help: `guide_open`, `info_open` (click, or a hover that
+  stays 600 ms), `learn_more`, `turn_on` / `turn_off`, and the tour's `tour_offer`, `tour_offer_dismiss`, `tour_start`,
+  `tour_step`, `tour_exit` (at which step, × or Escape) and `tour_done`. Types: `GuideEventDetail`.
+
 ## 1.3.0 — 2026-11-30
 
 - **Alerts** (the **🔔 Alert** menu after Indicators, option `alerts`, on by default): an alert on the price, the call wall, the put wall,

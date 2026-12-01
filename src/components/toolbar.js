@@ -321,6 +321,7 @@ export function createToolbar(view) {
     buttons('session', [['RTH', 'rth', 'Regular trading hours: 9:30 to 16:00 ET'],
       ['ETH', 'eth', 'Extended trading hours: adds pre-market and after-hours']], v => v === o.session, v => api.setSession(v));
     if (view.indicators) view.indicators.render();
+    if (view.guide) view.guide.render();
     renderDisplay();
     renderAccount();
   }

@@ -35,7 +35,7 @@ describe('chart group (layouts)', () => {
     assert.ok(topBar(el), 'the toolbar is in the top bar');
     assert.ok(el.querySelector('.fac-grp-foot > .fac-timebar'), 'the time bar is in the bottom bar');
     assert.deepEqual([...topBar(el).querySelectorAll('.fac-right > .fac-menu > button, .fac-right > button')].map(b => b.title),
-      ['Layout', 'Settings', 'Fullscreen', 'Take a screenshot']);
+      ['Chart guide', 'Layout', 'Settings', 'Fullscreen', 'Take a screenshot']);
     const rows = [...topBar(el).querySelectorAll('.fac-layouts .fac-lay-row')];
     assert.deepEqual(rows.map(r => r.querySelector('.fac-lay-n').textContent), ['1', '2', '3', '4']);
     assert.deepEqual(rows.map(r => r.querySelectorAll('[data-layout]').length), [1, 2, 6, 10]);

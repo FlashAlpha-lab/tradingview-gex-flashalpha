@@ -7,6 +7,8 @@ close against the band.
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Growth** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
+![SPY 5-minute chart with the expected move: a ±1σ band from each session's open, light green above and light red below, with the +1σ and −1σ prices on the price axis and 5 of 8 sessions inside the band in the legend](../../assets/expected-move-band.png)
+
 ---
 
 ## What the expected move means

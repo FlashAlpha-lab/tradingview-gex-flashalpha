@@ -70,6 +70,21 @@ export function faded(c) {
 export const levelsPlugin = {
   indicator: CORE_INDICATOR,
   layers: [['levels', 'Walls & gamma flip'], ['maxpain', 'Max pain']],
+  /** What GEX Levels shows: the Indicators menu, its ⓘ, its card in the chart guide (components/guide.js). */
+  guide: {
+    [CORE_INDICATOR]: {
+      summary: 'Call wall, put wall, gamma flip and max pain: the levels where dealer hedging tends to slow or speed the price.',
+      what: 'Price levels from options positioning, drawn bar by bar through the day.',
+      read: [
+        'Call wall (green): resistance, rallies tend to slow into it.',
+        'Put wall (red): support, sell-offs tend to slow into it.',
+        'Gamma flip (amber, dashed): above it moves tend to be calmer, below it faster. The background tint shows the side.',
+        'Max pain (violet, dashed): a pull toward it into expiration.',
+      ],
+      caveat: 'Levels move during the day: a step in a line is where one changed. A lighter flip is not verified yet.',
+      docs: 'https://flashalpha.com/docs/tradingview-gex-chart/gex-levels',
+    },
+  },
   defaults: ['levels'],
   plans: { levels: 'basic', maxpain: 'basic' },
   plots: [

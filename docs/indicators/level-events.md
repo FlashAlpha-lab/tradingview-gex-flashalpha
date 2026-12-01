@@ -7,6 +7,8 @@ interest changes. The legend counts how often each level held in the window on s
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Growth** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
+![SPY 5-minute chart with level events: Flip markers where the price crossed the gamma flip, open interest change markers on the volume and the legend counting how often the call wall and put wall held](../../assets/level-events-gamma-flip-crossings.png)
+
 ---
 
 ## What the events mean

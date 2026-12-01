@@ -7,6 +7,8 @@ pane under the price, with the flow of each bar as a histogram at the pane's bot
 [← All indicators](../../README.md#indicators-at-a-glance) · Lowest plan: **Growth** ·
 [Live demo](https://flashalpha-lab.github.io/tradingview-gex-flashalpha/)
 
+![0DTE hedging flow pane under a SPY 5-minute chart: the flow since the open as a line, blue above zero and orange below, the flow of each bar as a histogram and Div markers where the flow and the price diverged](../../assets/0dte-hedging-flow-pane.png)
+
 ---
 
 ## What the hedging flow means
