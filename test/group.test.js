@@ -151,6 +151,75 @@ describe('chart group (layouts)', () => {
     b.chart.destroy();
   });
 
+  it('two groups of a page with other options each open with their own; mounting remembers nothing', async () => {
+    const KEY = 'tradingview-gex-flashalpha:layers:group';
+    const a = open({ storage: true, resolution: '1m' });
+    await tick();
+    const b = open({ storage: true, resolution: '1d' });
+    await tick();
+    assert.equal(b.chart.resolution, '1d', "not the first group's interval");
+    assert.equal(window.localStorage.getItem(KEY), null, 'nothing stored before the reader changes something');
+    await a.chart.setRange(1);
+    const c = open({ storage: true, resolution: '1d' });
+    await tick();
+    assert.equal(c.chart.resolution, '1d', 'what the reader picked on the 1m group is not for the 1d one');
+    const d = open({ storage: true, resolution: '1m' });
+    await tick();
+    assert.equal(d.chart.range, 1, 'the 1m group opens with what the reader picked on it');
+    const stored = JSON.parse(window.localStorage.getItem(KEY));
+    delete stored.charts[0].session;
+    window.localStorage.setItem(KEY, JSON.stringify(stored));
+    const e = open({ storage: true, resolution: '1m' });
+    await tick();
+    assert.equal(e.chart.range, 1);
+    assert.equal(e.chart.session, 'rth', 'a value the slot lacks leaves the option');
+    for (const x of [a, b, c, d, e]) x.chart.destroy();
+  });
+
+  it('destroy() twice, or after a chart stopped itself, does not throw', async () => {
+    const { el, chart, LW } = open({ layout: '2v' });
+    await tick();
+    for (const ch of LW.charts) { const remove = ch.remove; ch.remove = () => { if (ch.removed) throw new Error('Object is disposed'); remove(); }; }
+    chart.charts[0].destroy();
+    chart.destroy();
+    assert.equal(el.children.length, 0, 'the group is gone');
+    assert.doesNotThrow(() => chart.destroy());
+  });
+
+  it("setSymbol waits for every chart's load", async () => {
+    const { chart, source, LW } = open({ layout: '2v' });
+    await tick();
+    const bars = source.bars;
+    source.bars = (s, res, ...a) => (res === '1m' ? tick(60).then(() => bars(s, res, ...a)) : bars(s, res, ...a));
+    const before = LW.charts[1].series[0].data;
+    await chart.setSymbol('QQQ');
+    assert.notEqual(LW.charts[1].series[0].data, before, 'the second chart (1m) drew QQQ too');
+    chart.destroy();
+  });
+
+  it("the theme 'auto' follows the system setting on the group bars; a chart added later opens with the group's theme", async () => {
+    const listeners = [];
+    let dark = true;
+    const saved = window.matchMedia;
+    window.matchMedia = () => ({ get matches() { return dark; }, addEventListener(_, fn) { listeners.push(fn); }, removeEventListener() {} });
+    try {
+      const { el, chart } = open({ layout: '2h', theme: 'auto' });
+      await tick();
+      dark = false;
+      listeners.forEach(fn => fn());
+      assert.equal(el.querySelector('.fac-grp').style.getPropertyValue('--fac-bg'), '#ffffff');
+      chart.destroy();
+    } finally { window.matchMedia = saved; }
+
+    const { el, chart } = open();
+    await tick();
+    chart.setTheme('light');
+    chart.setLayout('2v');
+    await tick();
+    assert.equal(cells(el)[1].querySelector('.fac').style.getPropertyValue('--fac-bg'), '#ffffff');
+    chart.destroy();
+  });
+
   it('below 640 px: only the chart in focus, no Layout menu; wider again: the layout is back', async () => {
     const { el, chart, groupObserver } = open({ layout: '4' });
     await tick();

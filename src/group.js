@@ -31,6 +31,8 @@ export function mount(container, options) {
   const groupKey = base && base + ':group';
   /** One alert list for every chart of the group (stored, or in memory with storage off), so an alert fires once. */
   const alertsKey = base ? base + ':alerts' : memoryKey();
+  /** The options what is remembered goes with: a chart of the page with other options (or new ones) opens with its own. */
+  const made = JSON.stringify([o.resolution, o.days, o.session, o.layout]);
   const saved = read();
   let layout = layoutById((saved && saved.layout) || o.layout || '1');
   /** Each chart's interval, range and session by position, kept for a chart the layout drops and brings back. */
@@ -44,7 +46,7 @@ export function mount(container, options) {
   const grid = root.querySelector('.fac-grp-grid'), top = root.querySelector('.fac-grp-top'), foot = root.querySelector('.fac-grp-foot');
   /** { cell, api, parts: {bar, time, credit}, marks } per chart, in layout order. */
   const charts = [];
-  let active = -1, single = false, syncing = false, destroyed = false;
+  let active = -1, single = false, syncing = false, destroyed = false, mounted = false;
 
   const resizeObserver = new ResizeObserver(() => {
     const w = root.clientWidth;
@@ -56,12 +58,13 @@ export function mount(container, options) {
 
   function read() {
     if (!groupKey) return null;
-    try { const v = JSON.parse(global.localStorage.getItem(groupKey)); return v && typeof v === 'object' ? v : null; } catch (e) { return null; }
+    try { const v = JSON.parse(global.localStorage.getItem(groupKey)); return v && typeof v === 'object' && v.made === made ? v : null; } catch (e) { return null; }
   }
+  /** Not while mounting: only what the reader changes is remembered, not the options the page opened the group with. */
   function save() {
-    if (!groupKey || destroyed) return;
+    if (!groupKey || destroyed || !mounted) return;
     charts.forEach((c, i) => { slots[i] = { res: c.api.resolution, days: c.api.range, session: c.api.session }; });
-    try { global.localStorage.setItem(groupKey, JSON.stringify({ layout: layout.id, active, charts: slots })); } catch (e) { /* not remembered */ }
+    try { global.localStorage.setItem(groupKey, JSON.stringify({ made, layout: layout.id, active, charts: slots })); } catch (e) { /* not remembered */ }
   }
 
   /** Calls `method` on every chart but `from`: the symbol and the theme follow the chart that changed them. */
@@ -86,13 +89,15 @@ export function mount(container, options) {
     grid.appendChild(cell);
     const slot = slots[i], focused = charts[active];
     const used = charts.map(c => c.api.resolution);
-    const own = slot ? { resolution: slot.res, days: slot.days, session: slot.session }
+    // A slot's missing value (stored by an older version, or edited) leaves the option as it is.
+    const own = slot ? Object.fromEntries(Object.entries({ resolution: slot.res, days: slot.days, session: slot.session }).filter(([, v]) => v != null))
       : i === 0 ? {} : { resolution: NEW_RESOLUTIONS.find(r => !used.includes(r)) || '5m', days: null };
     const entry = { cell };
     const hooks = {
       frame: () => root,
       symbol: (x, api) => sync('setSymbol', x, api),
-      theme: (t, api) => { sync('setTheme', t, api); copyTheme(); },
+      theme: (t, api) => { o.theme = t; sync('setTheme', t, api); copyTheme(); },   // o.theme: a chart added later opens with it
+      themed: () => copyTheme(),                // drawn again, e.g. 'auto' after the system setting changed
       changed: () => save(),
       hidden: () => single && charts.indexOf(entry) !== active,
     };
@@ -196,6 +201,7 @@ export function mount(container, options) {
   for (let i = 0; i < layout.n; i++) addChart(i);
   focus(saved && saved.active > 0 && saved.active < charts.length ? saved.active : 0);
   renderMenus();
+  mounted = true;
 
   const group = {
     /** Any id of LAYOUTS: '1', '2v', '2h', '3v' ... '4tr'. */
@@ -206,10 +212,15 @@ export function mount(container, options) {
     /** The position of the chart in focus. */
     get active() { return active; },
     focus,
-    setSymbol(x) { return charts[active].api.setSymbol(x); },
+    /** Every chart's load of the new symbol. */
+    setSymbol(x) {
+      syncing = true;                           // each chart is called here: none passes it on (hooks.symbol)
+      try { return Promise.all(charts.map(c => c.api.setSymbol(x))); } finally { syncing = false; }
+    },
     setTheme(t) { charts[active].api.setTheme(t); },
     reload: () => Promise.all(charts.map(c => c.api.reload())),
     destroy() {
+      if (destroyed) return;
       destroyed = true;
       resizeObserver.disconnect();
       for (const c of charts) c.api.destroy();

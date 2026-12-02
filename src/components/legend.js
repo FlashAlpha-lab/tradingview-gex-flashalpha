@@ -207,9 +207,23 @@ export function createLegend(view, chart) {
   }
 
   // The buttons in the legends (the legends let clicks through to the chart everywhere else).
-  /** The ⓘ a click opened shows its text (hover shows any). */
+  /** The ⓘ a click opened shows its text (hover shows any); an open or hovered one is kept inside the chart (fitTip). */
   function showTip() {
-    root.querySelectorAll('.fac-lg-info').forEach(x => x.classList.toggle('fac-tip-open', x.dataset.tip === openTip));
+    root.querySelectorAll('.fac-lg-info').forEach(x => {
+      x.classList.toggle('fac-tip-open', x.dataset.tip === openTip);
+      if (x.dataset.tip === openTip || (hoverOn && x.dataset.about === hoverOn)) fitTip(x);
+    });
+  }
+  /**
+   * An ⓘ's text, once shown, is moved left when it would end past the chart's right edge (a phone), so none of it is cut
+   * off; it starts under the ⓘ otherwise.
+   */
+  function fitTip(info) {
+    const tip = info.querySelector('.fac-tip');
+    if (!tip) return;
+    tip.style.left = '';
+    const box = root.getBoundingClientRect(), r = tip.getBoundingClientRect();
+    if (r.width && r.right > box.right - 4) tip.style.left = `${Math.round(Math.max(box.left + 4, box.right - 4 - r.width) - r.left)}px`;
   }
   // A click on an ⓘ opens it (another click closes it); a click anywhere else in the chart, or Escape, closes it. A click
   // on its text (e.g. to select it) leaves it open.
@@ -228,6 +242,7 @@ export function createLegend(view, chart) {
   const hovered = new Map();                // indicator -> when its hover was counted
   root.addEventListener('mouseover', e => {
     const info = e.target.closest && e.target.closest('.fac-lg-info');
+    if (info) fitTip(info);
     const name = info ? info.dataset.about || null : null;
     if (name === hoverOn) return;
     clearTimeout(hoverTimer);
@@ -252,6 +267,8 @@ export function createLegend(view, chart) {
     if (info && typeof f.blur === 'function') f.blur();     // a focused ⓘ shows its text too (:focus-visible)
   }
   doc.addEventListener('keydown', onKey);
+  // An ⓘ focused from the keyboard shows its text too: kept inside the chart.
+  root.addEventListener('focusin', e => { const info = e.target.closest && e.target.closest('.fac-lg-info'); if (info) fitTip(info); });
 
   /**
    * The indicator lines of the price pane folded away (the button under them, like TradingView's): the symbol and its bar
@@ -338,5 +355,13 @@ export function createLegend(view, chart) {
     fit(legend);
     showTip();
   }
-  return { render, place };
+  return {
+    render, place,
+    /** The chart is destroyed: the document's Escape listener, the hover timer and the pane watch go. */
+    destroy() {
+      doc.removeEventListener('keydown', onKey);
+      clearTimeout(hoverTimer);
+      if (paneWatch) paneWatch.disconnect();
+    },
+  };
 }

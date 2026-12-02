@@ -1,7 +1,7 @@
 import { global } from './env.js';
 import { esc, num } from './util.js';
 import { etTime, fmtClock } from './time.js';
-import { ALERT_LABEL, ICONS } from './components/layout.js';
+import { ALERT_LABEL, ICONS, keepFocus } from './components/layout.js';
 
 /**
  * Alerts in the reader's browser: the price crossing a price the reader typed or one of the levels the chart draws.
@@ -303,7 +303,12 @@ export function createAlerts(view, deps) {
     panel.querySelector('.fac-al-sym').textContent = state.symbol ? '· ' + state.symbol : '';
     const rows = l.alerts.slice().sort((a, b) => Number(here(b)) - Number(here(a)) || a.created - b.created);
     panel.querySelector('.fac-al-head').textContent = `Your alerts (${rows.length}/${MAX_ALERTS})`;
-    panel.querySelector('.fac-al-list').innerHTML = rows.length ? rows.map(a => {
+    // Drawn again with the focus kept (Escape closes the menu): on the same button, else (Delete, Restart: gone) on its
+    // alert's other button, the first alert's, or Create alert.
+    const box = panel.querySelector('.fac-al-list');
+    const near = old => [...box.querySelectorAll('[data-al-act]')].find(b => b.dataset.id === old.dataset.id)
+      || box.querySelector('[data-al-act]') || field('add');
+    keepFocus(box, () => { box.innerHTML = rows.length ? rows.map(a => {
       const v = a.target === 'price' ? a.value : here(a) ? deps.level(a.target) : null;
       const what = `${a.symbol} · ${labelOf(TARGETS, a.target)}${v != null ? ' ' + num(v) : ''} · ${labelOf(CONDITIONS, a.condition)}`;
       const st = a.status === 'triggered' ? `Triggered ${clock(a.firedAt)}${a.firedPrice != null ? ' at ' + num(a.firedPrice) : ''}`
@@ -312,7 +317,7 @@ export function createAlerts(view, deps) {
         + `<span class="fac-al-st">${esc(st)} · ${esc(labelOf(TRIGGERS, a.trigger))}</span></div>`
         + (a.status === 'triggered' ? `<button type="button" class="fac-al-btn" data-al-act="restart" data-id="${esc(a.id)}">Restart</button>` : '')
         + `<button type="button" class="fac-icon fac-al-del" data-al-act="delete" data-id="${esc(a.id)}" title="Delete alert" aria-label="Delete alert">${ICONS.trash}</button></div>`;
-    }).join('') : '<div class="fac-none">No alerts yet.</div>';
+    }).join('') : '<div class="fac-none">No alerts yet.</div>'; }, near);
     field('sound').checked = !!l.sound;
     const n = notifyState();
     field('notify').checked = !!l.notify && n.ok;
@@ -328,6 +333,7 @@ export function createAlerts(view, deps) {
     const n = mine().length;
     btn.innerHTML = ALERT_LABEL + (n ? `<span class="fac-al-badge">${n}</span>` : '');
     btn.title = n ? `Alerts: ${n} active on ${state.symbol}` : 'Alerts';
+    btn.setAttribute('aria-label', btn.title);   // phones show the bell only (and the count)
   }
   function render() {
     if (!on) return;

@@ -137,10 +137,12 @@ export class LevelsOverlay {
         const x0 = ts.timeToCoordinate(r.from), x1 = ts.timeToCoordinate(r.to), y = this.series.priceToCoordinate(r.flip);
         if (x0 == null || x1 == null || y == null || x1 + half < 0 || x0 - half > width) continue;
         const left = Math.max(0, x0 - half), right = Math.min(width, x1 + half), split = Math.max(0, Math.min(height, y));
+        // an inverted price scale puts the prices above the flip below it: the green side is the one a higher price is on
+        const above = this.series.priceToCoordinate(r.flip + 1), inverted = above != null && above > y;
         c.fillStyle = colors.pos;
-        c.fillRect(left, 0, right - left, split);
+        if (inverted) c.fillRect(left, split, right - left, height - split); else c.fillRect(left, 0, right - left, split);
         c.fillStyle = colors.neg;
-        c.fillRect(left, split, right - left, height - split);
+        if (inverted) c.fillRect(left, 0, right - left, split); else c.fillRect(left, split, right - left, height - split);
       }
     });
   }

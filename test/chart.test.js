@@ -816,12 +816,13 @@ describe('mount', () => {
 
     it('marks levels computed more than 10 minutes before the newest bar as delayed, first on the line', async () => {
       const text = await legendAt({ barsTo: '2026-11-13T16:55:00Z', rowsTo: '2026-11-13T16:55:00Z', asOf: '2026-11-13T16:40:00Z' });
-      assert.match(text, /GEX LevelsSpot [\d,.]+( \([^)]*\))?As of 11:40 ET \(delayed 15 min\)Call wall/);
+      // the newest bar (11:55) ended at 12:00: 20 min after 11:40
+      assert.match(text, /GEX LevelsSpot [\d,.]+( \([^)]*\))?As of 11:40 ET \(delayed 20 min\)Call wall/);
     });
 
     it('says so on its own line when the levels stopped before the newest bar', async () => {
       const text = await legendAt({ barsTo: '2026-11-13T16:55:00Z', rowsTo: '2026-11-13T16:30:00Z' });
-      assert.match(text, /⚠ GEX levels delayed 25 min: last update 11:30 ET/);
+      assert.match(text, /⚠ GEX levels delayed 30 min: last update 11:30 ET/);
     });
   });
 
@@ -1162,7 +1163,7 @@ describe('indicators', () => {
     assert.match(el.querySelector('.fac-legend .lv').innerHTML, /style="color:#00ff00">5,050\.00/, 'the legend value in the plot colour');
     const flipColor = dlg.querySelector('[data-p="flipUnverified"][data-k="color"]');
     flipColor.value = '#123456'; flipColor.dispatchEvent(new window.Event('input'));
-    assert.equal(series(c, 'Gamma flip').data[0].color, '#123456', 'the unverified flip points are redrawn');
+    assert.equal(series(c, 'Gamma flip').data[0].color, 'rgba(18,52,86,0.45)', 'the unverified flip points are redrawn, keeping their opacity');
     set('visible', false);
     assert.doesNotMatch(shown(el.querySelector('.fac-legend .lv')), /Call wall/, 'a hidden plot leaves the legend');
     const axis = dlg.querySelector('[data-all="axisLabel"]');

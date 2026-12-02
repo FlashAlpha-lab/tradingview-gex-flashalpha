@@ -140,7 +140,7 @@ export const levelsPlugin = {
     /**
      * When the newest exposure row's levels were computed (its `as_of`, else its bucket's time), and whether they are late:
      * while a session is trading (the newest regular-hours bar is still open, or closed under STALE_MINUTES ago), when that
-     * bar is more than STALE_MINUTES after them or they are from an earlier session. A past session is not checked (history
+     * bar's end (now, while it is open) is more than STALE_MINUTES after them or they are from an earlier session. A past session is not checked (history
      * rows come every 15 to 60 minutes). null off intraday or without rows.
      * { row, at, clock: "10:32 ET", late: '' | 'delayed 14 min' | 'from the previous session', bar: the newest RTH bar }
      */
@@ -151,8 +151,9 @@ export const levelsPlugin = {
       let bar = null;
       for (let i = ctx.bars.length - 1; i >= 0 && !bar; i--) if (sessionOf(ctx.bars[i].time) === 'rth') bar = ctx.bars[i];
       const step = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }[ctx.resolution] || 60;
-      const trading = !!bar && etTime(new Date().toISOString()) - (bar.time + step) < STALE_MINUTES * 60;
-      const lag = trading ? Math.round((bar.time - at) / 60) : 0;
+      const now = etTime(new Date().toISOString()), trading = !!bar && now - (bar.time + step) < STALE_MINUTES * 60;
+      // from the bar's end, or now while it is open: from its start levels taken in a 15m or 1h bar never read late
+      const lag = trading ? Math.round((Math.min(now, bar.time + step) - at) / 60) : 0;
       const late = !trading ? '' : dayOf(bar.time) !== dayOf(at) ? 'from the previous session' : lag > STALE_MINUTES ? `delayed ${lag} min` : '';
       const clock = `${dayOf(at) === dayOf(bar ? bar.time : at) ? '' : fmtDay.format(new Date(at * 1000)) + ' '}${fmtClock.format(new Date(at * 1000))} ET`;
       return { row, at, clock, late, bar };

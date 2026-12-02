@@ -73,6 +73,17 @@ describe('levels overlay', () => {
     assert.deepEqual(c.calls.filter(x => x[0] === 'fillText'), []);
   });
 
+  it('an inverted price scale: green still on the side of the prices above the flip (now the bottom), red on the other', () => {
+    const o = new LevelsOverlay(() => ({ light: false, bg: '#0f1115' }));
+    o.attached({ chart: { timeScale: () => ({ timeToCoordinate: t => t * 10, options: () => ({ barSpacing: 10 }) }) },
+      series: { priceToCoordinate: p => p * 2 }, requestUpdate() {} });            // price 0 at y 0 down to 100 at y 200
+    o.set({ runs: [{ from: 1, to: 5, flip: 60 }], levels: [], spot: 50 });
+    const c = recorder();
+    o.views[0].renderer().draw(target(c, 600));
+    const rects = c.calls.filter(x => x[0] === 'fillRect').map(([, fill, , ...r]) => [fill, ...r]);
+    assert.deepEqual(rects, [['rgba(52,211,153,0.06)', 5, 120, 50, 80], ['rgba(248,113,113,0.06)', 5, 0, 50, 120]]);
+  });
+
   it('pins a level out of view to the edge as a chip in its colour, over the candles', () => {
     const { o } = attached();
     o.set({ runs: [], levels: [{ title: 'Call wall', value: 120, color: '#059669' }, { title: 'Gamma flip', value: 50, color: '#fbbf24' }], spot: 40 });

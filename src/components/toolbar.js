@@ -1,4 +1,5 @@
 import { ET, MAX_DAYS, PLAN_NAMES, RANGES, RES_LABELS, RESOLUTIONS } from '../constants.js';
+import { global } from '../env.js';
 import { esc } from '../util.js';
 import { ICONS, TYPE_ICONS } from './layout.js';
 import { CHART_TYPES } from '../display.js';
@@ -93,7 +94,7 @@ export function createToolbar(view) {
     }
   }
 
-  // --- dropdown menus: one open at a time; outside click and Escape close it ------------------------------------------
+  // --- dropdown menus: one open at a time; outside click, Escape and Tab out of it close it -----------------------------
   const menus = [...root.querySelectorAll('.fac-menu')];
   function closeMenus(except) {
     for (const m of menus) if (m !== except && m.classList.contains('open')) {
@@ -101,11 +102,20 @@ export function createToolbar(view) {
       m.querySelector('button').setAttribute('aria-expanded', 'false');
     }
   }
-  const onDocClick = () => closeMenus();
   /**
-   * Opens a menu's panel towards the side with room, no taller than the space under it in the widget. When neither side
-   * has room (a phone) the panel is moved left until it ends at the widget's right edge, and a panel wider than the
-   * widget gets the widget's width, so nothing in it is cut off.
+   * A click anywhere on the page closes the menus it is not in (a click in a menu's panel leaves it open), so the menus of
+   * another chart on the page close too. Read from the click's path: a click in a panel can draw it again, and take its
+   * target out of the page, before the click gets here. Removed once the chart is (its root out of the page).
+   */
+  function onDocClick(e) {
+    if (!root.isConnected) { detach(); return; }
+    const path = e && typeof e.composedPath === 'function' ? e.composedPath() : [];
+    closeMenus(menus.find(m => path.includes(m)));
+  }
+  /**
+   * Opens a menu's panel towards the side with room, no taller than the space under it in the widget and the window. When
+   * neither side has room (a phone) the panel is moved left until it ends at the widget's right edge, and a panel wider than
+   * the widget gets the widget's width, so nothing in it is cut off.
    */
   function openMenu(m) {
     closeMenus(m);
@@ -124,30 +134,62 @@ export function createToolbar(view) {
       const p = panel.getBoundingClientRect();
       if (p.right > box.right) panel.style.left = (Math.max(box.left, box.right - p.width) - p.left) + 'px';
     }
-    const room = box.bottom - panel.getBoundingClientRect().top - 6;
+    // The window's bottom too: on a phone the chart can end below it.
+    const room = Math.min(box.bottom, global.innerHeight || box.bottom) - panel.getBoundingClientRect().top - 6;
     if (room > 0) panel.style.maxHeight = Math.max(140, room) + 'px';
     if (m.dataset.g === 'symbols') openSymbols();
-    if (m.dataset.g === 'res') { const at = m.querySelector('.on'); if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' }); }
+    // Interval and chart type: the focus on the picked option, for the keyboard (listKeys).
+    if (m.dataset.g === 'res' || m.dataset.g === 'type') {
+      const at = m.querySelector('.fac-opt.on') || m.querySelector('.fac-opt');
+      if (at && at.scrollIntoView) at.scrollIntoView({ block: 'nearest' });
+      if (at) at.focus({ preventScroll: true });
+    }
     if (m.classList.contains('fac-settings')) syncSettings();
     if (m.classList.contains('fac-alerts') && view.alertsOpen) view.alertsOpen();
   }
   for (const m of menus) {
-    m.querySelector('button').onclick = e => {
-      e.stopPropagation();
+    m.querySelector('button').onclick = () => {
       if (m.classList.contains('open')) closeMenus(); else openMenu(m);
     };
-    m.querySelector('.fac-panel').onclick = e => e.stopPropagation();
     m.addEventListener('keydown', e => {
       if (e.key === 'Escape' && m.classList.contains('open')) { e.stopPropagation(); closeMenus(); m.querySelector('button').focus(); }
+    });
+    // Tab (or a click) moved the focus to something outside the menu.
+    m.addEventListener('focusout', e => {
+      if (m.classList.contains('open') && e.relatedTarget && !m.contains(e.relatedTarget)) closeMenus();
     });
   }
   document.addEventListener('click', onDocClick);
   view.closeMenus = () => closeMenus();
 
-  /** A list of options (role="option"); the picked one is marked .on, the keyboard one .active. */
+  /**
+   * The keyboard in a list of options (symbols, interval, chart type), like the symbol search's: ArrowDown / ArrowUp (round), Home
+   * and End move the focus (one option in the Tab order: the focused one), Enter or Space picks the focused option and
+   * gives the focus back to the menu's button.
+   */
+  function listKeys(list) {
+    if (!list) return;
+    list.addEventListener('keydown', e => {
+      const opts = [...list.querySelectorAll('.fac-opt')], n = opts.length, i = opts.indexOf(document.activeElement);
+      if (!n) return;
+      const to = e.key === 'ArrowDown' ? (i + 1) % n : e.key === 'ArrowUp' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+      if (to >= 0) {
+        e.preventDefault();
+        opts.forEach((x, j) => { x.tabIndex = j === to ? 0 : -1; });
+        opts[to].focus();
+      } else if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+        e.preventDefault();
+        const btn = list.closest('.fac-menu').querySelector('button');
+        opts[i].click();
+        btn.focus();
+      }
+    });
+  }
+
+  /** A list of options (role="option"); the picked one is marked .on (and is the one in the Tab order), the keyboard one .active. */
   function fillList(list, items, isOn, onPick, empty) {
     list.innerHTML = items.length ? items.map(([value, label, hint], i) =>
-      `<div class="fac-opt${isOn(value) ? ' on' : ''}" role="option" aria-selected="${isOn(value)}" data-v="${esc(value)}" data-i="${i}">`
+      `<div class="fac-opt${isOn(value) ? ' on' : ''}" role="option" aria-selected="${isOn(value)}" tabindex="${isOn(value) ? 0 : -1}" data-v="${esc(value)}" data-i="${i}">`
       + `<span>${esc(label)}</span>${hint ? `<span class="fac-hint">${esc(hint)}</span>` : ''}</div>`).join('')
       : `<div class="fac-none">${esc(empty || '')}</div>`;
     list.querySelectorAll('.fac-opt').forEach(el => { el.onclick = () => { closeMenus(); onPick(el.dataset.v); }; });
@@ -204,6 +246,7 @@ export function createToolbar(view) {
 
   // --- Chart type menu (next to Indicators) and the price scale's % log auto (time bar), like TradingView ------------------
   const typeMenu = $('[data-g="type"]');
+  for (const list of [symList, $('[data-g="res"] .fac-list'), typeMenu && typeMenu.querySelector('.fac-list')]) listKeys(list);
   /** scaleOnly: just the % log auto buttons (the reader dragged or zoomed the chart). */
   function renderDisplay(scaleOnly) {
     if (typeMenu && !scaleOnly) {
@@ -211,7 +254,7 @@ export function createToolbar(view) {
       typeMenu.querySelector('.fac-dd-val').innerHTML = TYPE_ICONS[t] || TYPE_ICONS.candles;
       typeMenu.querySelector('button').title = 'Chart type: ' + label;
       const list = typeMenu.querySelector('.fac-list');
-      list.innerHTML = CHART_TYPES.map(([v, l]) => `<div class="fac-opt${v === t ? ' on' : ''}" role="option" aria-selected="${v === t}" data-v="${v}">`
+      list.innerHTML = CHART_TYPES.map(([v, l]) => `<div class="fac-opt${v === t ? ' on' : ''}" role="option" aria-selected="${v === t}" tabindex="${v === t ? 0 : -1}" data-v="${v}">`
         + `<span class="fac-type-opt">${TYPE_ICONS[v]}${esc(l)}</span></div>`).join('');
       list.querySelectorAll('.fac-opt').forEach(el => { el.onclick = () => { closeMenus(); view.applySetting('chartType', el.dataset.v); }; });
     }
@@ -245,6 +288,7 @@ export function createToolbar(view) {
   // --- Fullscreen and screenshot ------------------------------------------------------------------------------------------
   const fsBtn = $('[data-a="fullscreen"]');
   function syncFullscreen() {
+    if (!root.isConnected) { detach(); return; }
     if (!fsBtn) return;
     const frame = view.frame(), on = fullscreenElement() === frame;
     frame.classList.toggle('fac-fullscreen', on);
@@ -328,6 +372,13 @@ export function createToolbar(view) {
 
   syncReady();                               // waiting until the first load answers (renderAccount syncs again then)
 
+  /** The document's listeners off: on destroy, or once the chart left the page without it (a single-page app). */
+  function detach() {
+    document.removeEventListener('click', onDocClick);
+    document.removeEventListener('fullscreenchange', syncFullscreen);
+    document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+  }
+
   return {
     addControl,
     placeControls,
@@ -335,10 +386,9 @@ export function createToolbar(view) {
     renderAccount,
     renderDisplay,
     destroy() {
-      document.removeEventListener('click', onDocClick);
-      document.removeEventListener('fullscreenchange', syncFullscreen);
-      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
-      if (fullscreenElement() === view.frame()) {
+      detach();
+      // Only a chart in fullscreen itself leaves it: a chart dropped from a group in fullscreen (the group's frame) does not.
+      if (view.frame() === root && fullscreenElement() === root) {
         const p = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
         if (p && p.catch) p.catch(() => {});
       }

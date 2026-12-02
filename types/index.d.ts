@@ -153,7 +153,7 @@ export interface MountOptions {
     /**
      * The "?" button at the right of the toolbar (the Chart guide panel: Quick start, a card per indicator, the toolbar's
      * controls) and the ⓘ next to each indicator in the Indicators menu that opens its card. `false` leaves them out (the
-     * menu's summaries and the legend's ⓘ stay). Default `true`.
+     * legend's ⓘ stays). Default `true`.
      */
     guide?: boolean;
     /** Default `dark`. */
@@ -498,7 +498,7 @@ export interface PluginHandle {
 
 /** An indicator's guide (`LayerPlugin.guide`). Every field is optional. */
 export interface IndicatorGuide {
-    /** One line under the indicator's name in the Indicators menu. */
+    /** One line: the text of its card in the Chart guide when the guide gives no `what`. */
     summary?: string;
     /** What it is: the first line of its ⓘ and of its card. */
     what?: string;
@@ -525,7 +525,7 @@ export interface LayerPlugin {
     /** The lowest plan per layer id; a layer without one is never locked. */
     plans?: Record<string, Plan>;
     /**
-     * What an indicator shows, per indicator name: its summary in the Indicators menu, its ⓘ in the legend, its card in the
+     * What an indicator shows, per indicator name: its ⓘ in the legend, its card in the
      * Chart guide. Several plugins can fill one indicator's guide: the first one's fields win, `read` lines add up.
      */
     guide?: Record<string, IndicatorGuide>;

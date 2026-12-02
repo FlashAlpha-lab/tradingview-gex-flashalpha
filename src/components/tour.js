@@ -25,7 +25,7 @@ export const resetTourPage = () => { offeredOnPage = false; };
 export function createTour(view) {
   const { o, root, $ } = view;
   const usable = !!(o.controls && o.exposure && o.guide !== false);
-  let timer = null, offerEl = null, pop = null, steps = [], at = -1, target = null;
+  let timer = null, offerEl = null, pop = null, steps = [], at = -1, target = null, back = null;
 
   const storage = () => { try { return o.storage === false ? null : global.localStorage; } catch (e) { return null; } };
   /** True while this browser has not had the offer yet (and can remember that it had it). */
@@ -110,6 +110,7 @@ export function createTour(view) {
     view.closeMenus();
     steps = STEPS.filter(s => shown(s.el()));
     if (!steps.length) return;
+    back = document.activeElement;
     pop = document.createElement('div');
     pop.className = 'fac-tour';
     pop.setAttribute('role', 'dialog');
@@ -167,18 +168,25 @@ export function createTour(view) {
     }
   }
   function onKey(e) { if (e.key === 'Escape' && pop) { e.stopPropagation(); end('exit', 'escape'); } }
-  /** Leaves the tour: done (the last step's Done) or exit (× or Escape, at the step shown); quiet: no event (destroy). */
+  /**
+   * Leaves the tour: done (the last step's Done) or exit (× or Escape, at the step shown); quiet: no event (destroy). The
+   * focus, when it was in the tour, goes back to where it was when the tour started (else to the "?" chart guide).
+   */
   function end(kind, how, quiet) {
     if (!pop) return;
     const s = steps[at] || {}, n = steps.length;
     if (!quiet) view.track(kind === 'done' ? 'tour_done' : 'tour_exit', kind === 'done' ? { steps: n } : { step: at + 1, id: s.id, steps: n, how });
     if (target) target.classList.remove('fac-tour-target');
     target = null;
+    const f = document.activeElement, had = !quiet && (!f || f === document.body || pop.contains(f));
     pop.remove();
     pop = null; steps = []; at = -1;
     global.removeEventListener('resize', place);
     global.removeEventListener('scroll', place, true);
     root.ownerDocument.removeEventListener('keydown', onKey);
+    const to = back && back !== document.body && back.isConnected ? back : $('[data-a="guide"]');
+    back = null;
+    if (had && to && typeof to.focus === 'function') to.focus();
   }
 
   return {

@@ -39,8 +39,10 @@ export function createEmptyState(view) {
         + `<p class="fac-gate-txt">${esc(GATE.text)}</p><a class="fac-gate-cta" href="${esc(view.signupHref('gate'))}" ${view.ctaAttrs('gate', 'signup')} target="_blank" `
         + `rel="noopener">${ICONS.key}${esc(GATE.cta)}</a></div>`;
     } else {
-      box.textContent = (error === 'unknown_symbol' || error === 'no bars') && state.symbol ? `No chart data for ${state.symbol} yet.`
+      const text = (error === 'unknown_symbol' || error === 'no bars') && state.symbol ? `No chart data for ${state.symbol} yet.`
         : ERRORS[error] || 'Chart data is unavailable right now.';
+      // "Retrying…" only when the chart will ask again (refresh on, not a key error)
+      box.textContent = view.retries && !view.retries(error) ? text.replace(/ Retrying\b.*$/, '') : text;
     }
     box.style.display = 'flex';
     view.container.dispatchEvent(new CustomEvent('flashalpha:nodata', { bubbles: true, detail: { symbol: state.symbol, error } }));

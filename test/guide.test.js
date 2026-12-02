@@ -23,13 +23,14 @@ registerLayers({
 });
 
 describe('chart guide', () => {
-  it('Indicators menu: a one-line summary under each indicator, and an ⓘ that opens its card in the guide', async () => {
+  it('Indicators menu: no summary under an indicator, and an ⓘ that opens its card in the guide', async () => {
     const el = host();
     const chart = open(el);
     await tick();
     const ind = name => [...el.querySelectorAll('.fac-ind')].find(x => x.querySelector('b').textContent === name);
-    assert.match(ind('GEX Levels').querySelector('.fac-ind-desc').textContent, /^Call wall, put wall, gamma flip and max pain/);
-    assert.equal(ind('Glow').querySelector('.fac-ind-desc').textContent, 'Glow in one line.');
+    assert.equal(el.querySelector('.fac-ind-desc'), null, 'no short description in the menu');
+    assert.doesNotMatch(ind('GEX Levels').textContent, /Call wall, put wall, gamma flip and max pain/);
+    assert.doesNotMatch(ind('Glow').textContent, /Glow in one line\./);
     const about = ind('Glow').querySelector('[data-about]');
     assert.equal(about.getAttribute('aria-label'), 'About Glow');
     about.click();
@@ -127,19 +128,16 @@ describe('chart guide', () => {
     const lock = [...panel.querySelectorAll('.fac-gd-card')].find(c => c.querySelector('b').textContent === 'GEX Levels').querySelector('a.fac-lock');
     assert.equal(lock.textContent, '🔒 Basic');
     assert.equal(lock.target, '_blank');
-    // the menu keeps the summary on a locked indicator: what the upgrade gives
-    assert.ok(el.querySelector('.fac-ind .fac-ind-desc'));
     chart.destroy();
   });
 
-  it('guide: false leaves out the button, the panel and the menu ⓘ (the summaries and legend ⓘ stay); alerts: false skips its step', async () => {
+  it('guide: false leaves out the button, the panel and the menu ⓘ (the legend ⓘ stays); alerts: false skips its step', async () => {
     const el = host();
     const chart = open(el, { guide: false, layers: ['levels'] });
     await tick();
     assert.equal(el.querySelector('[data-a="guide"]'), null);
     assert.equal(el.querySelector('.fac-guide'), null);
     assert.equal(el.querySelector('.fac-ind-about'), null);
-    assert.ok(el.querySelector('.fac-ind-desc'));
     assert.ok(el.querySelector('.fac-legend .fac-lg-info a.fac-tip-more'));
     chart.destroy();
 
@@ -203,13 +201,17 @@ describe('measuring the guide (flashalpha:guide)', () => {
 
 describe('tour for a first-time reader', () => {
   const fresh = () => { window.localStorage.removeItem(TOUR_KEY); resetTourPage(); tourTiming.delay = 0; };
+  /** Waits until the offer is on the page (the tour's timer runs after the first bars), at most 2 s; then a moment for a second one. */
+  const offered = async () => { for (let i = 0; i < 40 && !document.querySelector('.fac-tour-offer'); i++) await tick(50); await tick(50); };
+  /** Long enough for an offer that should not come. */
+  const noOffer = () => tick(200);
   const mountStored = (el, opts) => open(el, Object.assign({ storage: true, storageKey: 'guide-test:' + Math.random() }, opts));
 
   it('is offered once, after the chart shows bars: never again on this browser, never with storage off', async () => {
     fresh();
     const el = host(), ev = events(el);
     const chart = mountStored(el);
-    await tick(50);
+    await offered();
     const offer = el.querySelector('.fac-tour-offer');
     assert.ok(offer, 'offered');
     assert.match(offer.textContent, /New to this chart\?/);
@@ -223,14 +225,14 @@ describe('tour for a first-time reader', () => {
     resetTourPage();
     const el2 = host();
     const c2 = mountStored(el2);
-    await tick(50);
+    await noOffer();
     assert.equal(el2.querySelector('.fac-tour-offer'), null, 'once per browser');
     c2.destroy();
     // storage off: the chart could not remember, so no offer
     fresh();
     const el3 = host();
     const c3 = open(el3);
-    await tick(50);
+    await noOffer();
     assert.equal(el3.querySelector('.fac-tour-offer'), null);
     assert.equal(window.localStorage.getItem(TOUR_KEY), null);
     c3.destroy();
@@ -238,7 +240,7 @@ describe('tour for a first-time reader', () => {
     fresh();
     const a = host(), b = host();
     const ca = mountStored(a), cb = mountStored(b);
-    await tick(50);
+    await offered();
     assert.equal(document.querySelectorAll('.fac-tour-offer').length, 1);
     ca.destroy(); cb.destroy();
   });
@@ -247,7 +249,7 @@ describe('tour for a first-time reader', () => {
     fresh();
     const el = host(), ev = events(el);
     const chart = mountStored(el);
-    await tick(50);
+    await offered();
     el.querySelector('.fac-tour-offer [data-tour="start"]').click();
     const pop = () => el.querySelector('.fac-tour');
     assert.deepEqual(pick(ev, 'tour_start'), [{ action: 'tour_start', symbol: 'SPX', from: 'offer', steps: 5 }]);
@@ -279,7 +281,7 @@ describe('tour for a first-time reader', () => {
     fresh();
     const el = host(), ev = events(el);
     const chart = mountStored(el, { alerts: false });
-    await tick(50);
+    await offered();
     el.querySelector('.fac-tour-offer [data-tour="start"]').click();
     const pop = () => el.querySelector('.fac-tour');
     assert.equal(pick(ev, 'tour_start')[0].steps, 4, 'no Alert step without alerts');
@@ -294,7 +296,7 @@ describe('tour for a first-time reader', () => {
     fresh();
     const el2 = host(), ev2 = events(el2);
     const c2 = mountStored(el2);
-    await tick(50);
+    await offered();
     el2.querySelector('.fac-tour-offer [data-tour="start"]').click();
     el2.querySelector('.fac-tour [data-tour="close"]').click();
     assert.deepEqual(pick(ev2, 'tour_exit')[0], { action: 'tour_exit', symbol: 'SPX', step: 1, id: 'symbol', steps: 5, how: 'close' });

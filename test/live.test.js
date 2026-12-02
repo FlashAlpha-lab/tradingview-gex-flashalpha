@@ -308,6 +308,27 @@ describe('live lane (WebSocket)', () => {
     chart.destroy();
   });
 
+  it('a levels row for the symbol being left is not drawn while the next one loads', async () => {
+    const { chart, ws, el } = await openLive({ resolution: '5m', layers: ['levels'] });
+    const p = chart.setSymbol('QQQ');
+    ws.server({ t: 'levels', s: 'SPY', row: { ts: iso(20, 46), call_wall: 777, put_wall: 90, max_pain: 120,
+      gamma_flip: { first: 112, min: 112, max: 112, last: 112, status: 'available' }, spot: { first: 246, min: 244, max: 249, last: 247.5 } } });
+    assert.doesNotMatch(el.querySelector('.fac-legend').textContent, /Call wall 777\.00/);
+    await p;
+    chart.destroy();
+  });
+
+  it('live bars stay when another chart type is picked', async () => {
+    const { chart, ws, el, LW } = await openLive();
+    ws.server({ t: 'bar', s: 'SPY', bar: liveBar(48) });
+    el.querySelector('[data-g="type"] .fac-opt[data-v="bars"]').click();
+    const bars = LW.charts[0].series.find(s => s.type === 'Bar' && !s.removedFrom);
+    assert.equal(bars.data.at(-1).time, chartTime(iso(20, 48)));
+    assert.equal(bars.data.at(-1).close, 249);
+    assert.equal(bars.data.filter(b => b.time === chartTime(iso(20, 41))).length, 1, 'a live bar once');
+    chart.destroy();
+  });
+
   it('shows lag p50/p95 in the status line with debug latency', async () => {
     const { chart, ws, LW } = await openLive({ debug: 'latency' });
     ws.server({ t: 'bar', s: 'SPY', bar: liveBar(47, { lt: Date.now() - 120 }) });

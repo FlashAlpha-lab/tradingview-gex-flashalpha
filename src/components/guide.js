@@ -1,10 +1,11 @@
 import { PLAN_NAMES } from '../constants.js';
 import { planRank } from '../plans.js';
 import { esc } from '../util.js';
+import { keepFocus } from './layout.js';
 
 /**
  * The chart's help, in three places, from one text per indicator (a plugin's `guide`, see docs/plugins.md):
- *   1. the Indicators menu: the indicator's `summary` under its name, and an ⓘ that opens its card in the guide panel;
+ *   1. the Indicators menu: an ⓘ beside the indicator's name that opens its card in the guide panel;
  *   2. the ⓘ on the indicator's legend line: `what`, "How to read" (`read`), `caveat`, what the plugin says about the
  *      data in view (its { info } parts), and "Learn more ↗" (`docs`);
  *   3. the guide panel (the toolbar's "?"; options.guide: false leaves it out): Quick start, a card per indicator, the
@@ -123,6 +124,9 @@ export function createGuide(view) {
 
   function render() {
     if (panel.hidden) return;
+    keepFocus(panel, draw);                  // e.g. Turn on / Turn off: the panel drawn again, its focus kept (Escape closes it)
+  }
+  function draw() {
     const tabs = [['start', 'Quick start'], o.exposure && ['ind', 'Indicators'], ['bar', 'Toolbar']].filter(Boolean);
     if (!tabs.some(([t]) => t === tab)) tab = 'start';
     const scroll = panel.querySelector('.fac-gd-body');

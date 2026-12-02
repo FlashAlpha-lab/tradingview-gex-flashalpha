@@ -123,6 +123,11 @@ export function createDisplay(view, chart, LW, candles, closeLine) {
     const type = drawn();
     candles.update(candleOf(r), old);
     if (type === 'line') closeLine.update({ time: r.time, value: r.close }, old);
+    // The rows a redraw draws (another chart type picked) keep it: in place of its time's row, or after the rows before it.
+    let at = rows.length - 1;
+    while (at >= 0 && rows[at].time > r.time) at--;
+    const same = at >= 0 && rows[at].time === r.time;
+    rows = rows.slice(0, same ? at : at + 1).concat(r, rows.slice(at + 1));
     if (!extra) return;
     let h = null;
     if (type === 'heikin') {

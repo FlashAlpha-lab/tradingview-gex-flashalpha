@@ -32,6 +32,22 @@ export const TYPE_ICONS = {
   heikin: svg('<path d="M6 4v16M12 3v15M18 7v13"/><rect x="4" y="7" width="4" height="8" rx=".5" fill="currentColor"/><rect x="10" y="5" width="4" height="9" rx=".5" fill="currentColor"/><rect x="16" y="9" width="4" height="7" rx=".5"/>'),
 };
 
+/**
+ * Draws `box` again with `draw`, then gives the focus back to the control in it that had it: the same element when the
+ * draw kept it, else the one with the same data-* attributes (in the same indicator, [data-ind]), else `fallback(old)`.
+ * A redraw replaces the focused element, and Escape, read by the menu or dialog around it, would no longer reach them.
+ */
+export function keepFocus(box, draw, fallback) {
+  const doc = box.ownerDocument, f = doc.activeElement;
+  const attrs = el => [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `${a.name}=${a.value}`).join(' ');
+  const sig = el => { const ind = el.parentElement && el.parentElement.closest('[data-ind]'); return `${ind ? ind.dataset.ind : ''}|${attrs(el)}`; };
+  const was = f && f !== box && box.contains(f) ? sig(f) : null;
+  draw();
+  if (was == null || box.contains(doc.activeElement)) return;
+  const to = box.contains(f) ? f : (attrs(f) && [...box.querySelectorAll('*')].find(x => sig(x) === was)) || (fallback && fallback(f));
+  if (to && typeof to.focus === 'function') to.focus();
+}
+
 const options = list => list.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
 
 /**
@@ -52,7 +68,7 @@ export function createLayout(o) {
           <div class="fac-panel"><div class="fac-list" role="listbox" aria-label="Interval"></div></div></div>
         <div class="fac-menu fac-dd fac-type" data-g="type"><button type="button" class="fac-dd-btn" aria-haspopup="listbox" aria-expanded="false" title="Chart type" aria-label="Chart type"><span class="fac-dd-val"></span></button>
           <div class="fac-panel"><div class="fac-list" role="listbox" aria-label="Chart type"></div></div></div>
-        ${o.exposure ? '<div class="fac-menu fac-ind-menu"><button type="button" aria-haspopup="true" aria-expanded="false" title="Indicators"><i class="fac-fx">ƒx</i> Indicators ▾</button><div class="fac-panel"><div class="fac-ind-list"></div><div class="fac-more"></div></div></div>' : ''}
+        ${o.exposure ? '<div class="fac-menu fac-ind-menu"><button type="button" aria-haspopup="true" aria-expanded="false" title="Indicators" aria-label="Indicators"><i class="fac-fx">ƒx</i> <span class="fac-ind-word">Indicators</span> ▾</button><div class="fac-panel"><div class="fac-ind-list"></div><div class="fac-more"></div></div></div>' : ''}
         ${o.alerts !== false ? `<div class="fac-menu fac-alerts"><button type="button" aria-haspopup="true" aria-expanded="false" title="Alerts">${ALERT_LABEL}</button><div class="fac-panel"></div></div>` : ''}
         <span class="fac-spacer"></span><span class="fac-status"></span>
         <div class="fac-right">

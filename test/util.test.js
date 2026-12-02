@@ -26,6 +26,9 @@ describe('util', () => {
     assert.equal(num(5012.5), '5,012.50');
     assert.equal(num(null), '—');
     assert.deepEqual([big(1.5e9), big(2.25e6), big(1500), big(12), big(null)], ['1.50B', '2.3M', '1.5K', '12', '—']);
+    // the unit of the rounded value: never 1000.0K or 1000.0M
+    assert.deepEqual([big(999960), big(999999999), big(-999960), big(999.6), big(999.4), big(999940)],
+      ['1.0M', '1.00B', '-1.0M', '1.0K', '999', '999.9K']);
   });
   it('cutGaps makes the point before a gap transparent (lightweight-charts would join across it), not the last point', () => {
     const pts = [{ time: 1, value: 5 }, { time: 2, value: 6 }, { time: 3 }, { time: 4, value: 7, color: '#f00' }, { time: 5, value: 8 }, { time: 6 }];

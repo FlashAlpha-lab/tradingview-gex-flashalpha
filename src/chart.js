@@ -72,6 +72,7 @@ const PLOT_DEFAULTS = { lineWidth: 1, lineStyle: 'solid', visible: true, priceLi
  *   frame()            the element menus fit in and fullscreen fills (default: this chart)
  *   symbol(x, api)     the symbol changed (the group moves every chart to it)
  *   theme(t, api)      the theme changed (the group applies it to every chart)
+ *   themed()           the theme was drawn again, also by 'auto' when the system setting changed (the group's bars follow)
  *   changed(api)       the interval, range, session or layers changed (the group remembers them)
  *   hidden()           true while the group hides this chart: no refresh
  */
@@ -117,7 +118,8 @@ export function mountChart(container, options, hooks = {}) {
     try { global.localStorage.setItem(store, JSON.stringify(list)); } catch (e) { /* storage unavailable: not remembered */ }
   }
   const stored = storedLayers();
-  const state = { symbol: o.symbol, res: o.resolution, days: o.days || DEFAULT_DAYS[o.resolution] || 5, symbols: [], loading: 0,
+  // Symbols in upper case, as /v1/symbols lists them (its asset_class, first_bar and last_bar are found by name).
+  const state = { symbol: o.symbol ? String(o.symbol).toUpperCase() : o.symbol, res: o.resolution, days: o.days || DEFAULT_DAYS[o.resolution] || 5, symbols: [], loading: 0,
     layers: new Set(o.exposure ? stored || o.layers : []), picked: !!stored, noData: null, plan: null, answered: false,
     feed: null,                             // the live lane's {mode: 'live' | 'delayed', delay} (welcome); kept after it closes
     noKey: !o.source && !o.apiKey,          // locks like the free plan until a key's plan comes back (see lockedPlan)
@@ -228,7 +230,7 @@ export function mountChart(container, options, hooks = {}) {
     localization: { timeFormatter: t => intraday() ? fmtTime.format(new Date(t * 1000)) + ' ET' : fmtDay.format(new Date(t * 1000)) },
   });
   let display = null;                     // how the price series is drawn (display.js), once the candles exist
-  const theme = createTheme(root, chart, o, name => { if (display) display.theme(name); });
+  const theme = createTheme(root, chart, o, name => { if (display) display.theme(name); if (hooks.themed) hooks.themed(); });
   // A level line: a step line through the day and a dotted line at its latest value. On a phone, and while a plugin draws
   // over the right edge of the price pane (reserveRight, e.g. the GEX profile's panel), the axis label keeps the colour and
   // takes the level's short title ("CW", "+1σ"; none when it has none): the title sits in the pane, over what the plugin
@@ -496,13 +498,19 @@ export function mountChart(container, options, hooks = {}) {
   function noteKeyError(r) {
     if (r && KEY_ERRORS.includes(r.error) && !state.noKey) { state.noKey = true; toolbar.render(); upsell.render(); }
   }
+  /**
+   * True when the refresh tries again after `error` (the empty state's code, null when drawn): not with refresh off, not
+   * for an unknown symbol, not for a missing or not valid key (the same key would get the same answer).
+   */
+  const retries = error => o.refresh > 0 && error !== 'unknown_symbol' && !KEY_ERRORS.includes(error);
+  view.retries = retries;
 
   /**
    * Loads the window from scratch (symbol, resolution, range, session or layers changed). A refresh ({keepView: true})
    * loads only the bars after the newest one and keeps what the user looks at (see draw).
    */
   async function load({ keepView = false } = {}) {
-    if (!state.symbol) return;
+    if (!state.symbol || destroyed) return;
     if (keepView && raw.bars.length) return loadNewer();
     pending++;
     const ticket = state.loading + 1;         // the ticket loadAll takes
@@ -551,7 +559,7 @@ export function mountChart(container, options, hooks = {}) {
    */
   async function loadOlder() {
     if (lazy.older || lazy.noOlder || pending || !raw.bars.length) return;
-    lazy.older = true;
+    lazy.older = true; pending++;             // a layer turned on meanwhile reloads the window: this one would lack it
     const ticket = state.loading, t0 = performance.now();
     try {
       const first = ms(raw.bars[0].ts);
@@ -577,7 +585,7 @@ export function mountChart(container, options, hooks = {}) {
       }
       lazy.noOlder = true;
       status('no older bars');
-    } finally { lazy.older = false; }
+    } finally { lazy.older = false; pending--; }
   }
 
   /**
@@ -906,7 +914,8 @@ export function mountChart(container, options, hooks = {}) {
   /** A pushed exposure row merged into the loaded ones (folded into its bucket above 1m) and drawn, without an API call. */
   function liveLevels(row, redraw) {
     const m = row ? ms(row.ts) : NaN;
-    if (!Number.isFinite(m) || !started) return;
+    // Not while another symbol or interval loads: the row is for the one the socket is on.
+    if (!Number.isFinite(m) || !started || live.symbol !== state.symbol || live.key !== liveKey()) return;
     const rows = Array.isArray(raw.charts.exposure) ? raw.charts.exposure : [];
     let add = row;
     if (state.res !== '1m') {
@@ -940,21 +949,25 @@ export function mountChart(container, options, hooks = {}) {
     detail: { symbol: state.symbol, resolution: state.res, range: state.days, session: o.session, layers: [...state.layers] } }));
   /** Tells the group (hooks.changed) and the page after the interval, range, session or layers changed. */
   const changed = p => { if (hooks.changed) hooks.changed(api); announce(); return p; };
+  // After destroy() the methods do nothing: no request with the key, no drawing on the removed chart.
   const api = {
     setSymbol(x) {
+      if (destroyed) return Promise.resolve();
+      if (x) x = String(x).toUpperCase();
       state.symbol = x; toolbar.render();
       const p = load();
       if (hooks.symbol) hooks.symbol(x, api);
       announce();
       return p;
     },
-    setResolution(r) { state.res = r; state.days = DEFAULT_DAYS[r] || state.days; toolbar.render(); return changed(load()); },
+    setResolution(r) { if (destroyed) return Promise.resolve(); state.res = r; state.days = DEFAULT_DAYS[r] || state.days; toolbar.render(); return changed(load()); },
     /** Days back from now; capped per resolution (MAX_DAYS). */
-    setRange(days) { state.days = days; toolbar.render(); return changed(load()); },
+    setRange(days) { if (destroyed) return Promise.resolve(); state.days = days; toolbar.render(); return changed(load()); },
     /** 'rth' (regular hours, the default) or 'eth' (with pre- and post-market). */
-    setSession(x) { o.session = x; toolbar.render(); return changed(load()); },
+    setSession(x) { if (destroyed) return Promise.resolve(); o.session = x; toolbar.render(); return changed(load()); },
     /** Any of 'levels', 'maxpain', plus the ids of registered layer plugins. Remembered for the next visit (`storage`). */
     setLayers(list) {
+      if (destroyed) return Promise.resolve();
       state.layers = new Set(list); state.picked = true; storeLayers([...state.layers]);
       toolbar.render(); upsell.render();
       // Every API layer these need is in the stored answer (a layer turned off, or on again): drawn again from it at once, no
@@ -973,7 +986,7 @@ export function mountChart(container, options, hooks = {}) {
       return changed(whileBusy(load()));
     },
     /** 'dark', 'light' or 'auto'. */
-    setTheme(t) { o.theme = t; theme.apply(); if (hooks.theme) hooks.theme(t, api); },
+    setTheme(t) { if (destroyed) return; o.theme = t; theme.apply(); if (hooks.theme) hooks.theme(t, api); },
     get symbol() { return state.symbol; },
     get resolution() { return state.res; },
     /** Days back from now (setRange). */
@@ -1003,12 +1016,14 @@ export function mountChart(container, options, hooks = {}) {
     removeAlert: id => alerts.remove(id),
     reload: () => load(),
     destroy() {
+      if (destroyed) return;                    // a second call (the chart stopped itself, then its group) would remove the chart twice
       destroyed = true; state.loading++;
       clearInterval(timer);
       alerts.destroy();
       view.tour.destroy();
       liveStop();
       toolbar.destroy();
+      if (legend.destroy) legend.destroy();
       theme.destroy();
       call('destroy');
       resizeObserver.disconnect(); chart.remove(); root.remove();
@@ -1025,15 +1040,21 @@ export function mountChart(container, options, hooks = {}) {
   // A chart whose element left the page (a single-page app moved on) stops itself instead of polling with the key.
   // While bars of this symbol come by the socket (one in the last 2 minutes) it refreshes only every 5 minutes; a socket
   // that is up but silent for the symbol (an index without a live source, quote-only minutes) keeps the normal refresh.
+  // Without a symbol (the symbol list failed or was empty) the refresh asks the list again.
   const timer = o.refresh > 0 ? setInterval(() => {
     if (!root.isConnected) { api.destroy(); return; }
     if (live.up && Date.now() - live.barAt < 120e3 && Date.now() - lazy.newerAt < 300e3) return;
-    if ((!document.hidden || alerts.running()) && !pending && state.noData !== 'unknown_symbol' && !(hooks.hidden && hooks.hidden())) load({ keepView: true });
+    if ((!document.hidden || alerts.running()) && !pending && retries(state.noData) && !(hooks.hidden && hooks.hidden())) {
+      if (state.symbol) load({ keepView: true }); else if (started) start();
+    }
   }, o.refresh * 1000) : null;
 
-  (async () => {
-    emptyState.loading();                                     // until the first window (or the reason there is none)
-    try { state.symbols = await source.symbols(); } catch (e) { state.symbols = []; }
+  emptyState.loading();                                       // until the first window (or the reason there is none)
+  start();
+  /** The symbol list, then the first window; without a symbol it says why (a refresh asks again, see timer). */
+  async function start() {
+    pending++;                                                // no refresh meanwhile
+    try { state.symbols = await source.symbols(); } catch (e) { state.symbols = []; } finally { pending--; }
     if (destroyed) return;
     noteKeyError(state.symbols);
     const symbolsError = state.symbols && state.symbols.error;
@@ -1045,6 +1066,6 @@ export function mountChart(container, options, hooks = {}) {
     if (!state.symbol) { state.answered = true; toolbar.renderAccount(); emptyState.show(symbolsError || 'no bars'); }
     started = true;
     await load();
-  })();
+  }
   return api;
 }

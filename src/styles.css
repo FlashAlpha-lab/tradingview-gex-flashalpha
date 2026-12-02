@@ -20,7 +20,7 @@
 .fac-clock { color: var(--fac-muted, #8a909c); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fac-narrow .fac-clock { display: none; }
 .fac-group { display: flex; gap: 2px; border: 1px solid var(--fac-line, #262a33); border-radius: 6px; padding: 2px; }
-.fac-group button, .fac-menu > button { background: none; border: 0; color: var(--fac-muted, #8a909c); padding: 3px 8px; border-radius: 4px; cursor: pointer; font: inherit; }
+.fac-group button, .fac-menu > button { min-height: 24px; background: none; border: 0; color: var(--fac-muted, #8a909c); padding: 3px 8px; border-radius: 4px; cursor: pointer; font: inherit; }
 .fac-group button:hover, .fac-menu > button:hover { color: var(--fac-text, #d6d9e0); }
 .fac select option, .fac-grp select option { background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); }
 .fac-group button.on { background: var(--fac-accent, #4f8cff); color: #fff; }
@@ -35,7 +35,8 @@
 .fac-panel label:hover { background: var(--fac-line, #262a33); }
 .fac-status { color: var(--fac-muted, #8a909c); }
 .fac-body { position: relative; flex: 1; min-height: 0; }
-.fac-canvas { position: absolute; inset: 0; }
+/* z-index 0: lightweight-charts' own layers (its pane separator is z-index 50) stay under the menus, legends and covers. */
+.fac-canvas { position: absolute; inset: 0; z-index: 0; }
 .fac-legend { position: absolute; top: 6px; left: calc(10px + var(--fac-axis-left, 0px)); right: calc(var(--fac-plot-right, 0px) + 6px); z-index: 3; pointer-events: none; font-variant-numeric: tabular-nums; }
 .fac-legend b { font-size: 14px; margin-right: 6px; }
 .fac-legend .k { color: var(--fac-muted, #8a909c); margin-left: 6px; }
@@ -59,6 +60,12 @@
 .fac-narrow .fac-gate-box > svg { width: 32px; height: 32px; margin-bottom: 8px; }
 .fac-narrow .fac-status { display: none; }
 .fac-narrow .fac-group button, .fac-narrow .fac-menu > button { min-height: 32px; min-width: 32px; padding: 3px 7px; }
+/* Phones (down to 320 px): the toolbar in two rows at most (ƒx and the bell without their words, tighter gaps), the time
+   bar in one row that scrolls sideways (it has no menu a scroll would cut off). */
+.fac-narrow .fac-bar { gap: 4px; padding: 4px 6px; }
+.fac-narrow .fac-ind-word, .fac-narrow .fac-alerts > button > span:not(.fac-al-badge) { display: none; }
+.fac-narrow .fac-timebar { flex-wrap: nowrap; gap: 4px; padding: 3px 6px; overflow-x: auto; scrollbar-width: none; }
+.fac-narrow .fac-timebar::-webkit-scrollbar { display: none; }
 .fac-credit { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 10px 4px; font-size: 10px; }
 .fac-credit a { color: var(--fac-muted, #8a909c); text-decoration: none; }
 .fac-credit a:hover { text-decoration: underline; }
@@ -100,6 +107,7 @@
 .fac-list { flex: 1; min-height: 0; max-height: 280px; overflow-y: auto; }
 .fac-opt { display: flex; justify-content: space-between; gap: 14px; padding: 5px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
 .fac-opt:hover, .fac-opt.active { background: var(--fac-line, #262a33); }
+.fac-opt:focus-visible { background: var(--fac-line, #262a33); }
 .fac-opt.on { color: var(--fac-accent, #4f8cff); font-weight: 600; }
 .fac-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fac-muted, #8a909c); font-weight: 400; }
 .fac-none { padding: 6px 8px; color: var(--fac-muted, #8a909c); }
@@ -119,7 +127,7 @@
 .fac-type .fac-dd-btn svg { width: 18px; height: 18px; color: currentColor; }
 .fac-type-opt { display: inline-flex; align-items: center; gap: 8px; }
 .fac-type-opt svg { width: 18px; height: 18px; flex: none; }
-.fac-scale-btns button { padding: 3px 6px; }
+.fac-scale-btns button { min-width: 24px; padding: 3px 6px; }
 .fac-feed { margin-left: 6px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .fac-feed[hidden] { display: none; }
 .fac-delayed { background: rgba(217, 119, 6, 0.15); color: #d97706; }
@@ -232,8 +240,7 @@
 .fac-gd-note { display: block; margin-top: 6px; color: var(--fac-muted, #8a909c); }
 .fac-tip-more, .fac-gd-more { display: inline-block; margin-top: 6px; color: var(--fac-accent, #4f8cff); font-weight: 600; text-decoration: none; }
 .fac-tip-more:hover, .fac-gd-more:hover { text-decoration: underline; }
-/* Indicators menu: an indicator's one-line summary under its name, and its ⓘ (its card in the chart guide). */
-.fac-ind-desc { max-width: 290px; margin: 0 0 2px 22px; color: var(--fac-muted, #8a909c); font-size: 11px; line-height: 1.35; white-space: normal; }
+/* Indicators menu: an indicator's ⓘ (its card in the chart guide). */
 .fac-ind-about { color: var(--fac-muted, #8a909c); }
 /* The chart guide: a panel over the right of the chart's body (the whole body on phones), the chart usable beside it. */
 .fac-guide { position: absolute; top: 0; right: 0; bottom: 0; z-index: 12; display: flex; flex-direction: column; width: min(360px, 100%);
@@ -262,9 +269,10 @@
 .fac-gd-act.on { border-color: var(--fac-line, #262a33); color: var(--fac-muted, #8a909c); }
 /* The card an ⓘ in the Indicators menu opened, picked out. */
 .fac-gd-focus { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 6px; background: rgba(79, 140, 255, 0.1); }
-/* The tour (components/tour.js): the one-time offer at the bottom left of the chart's body, then a box per step beside the
-   control it is about (fixed: the toolbar of a chart group sits outside the chart), the control ringed. */
-.fac-tour-offer { position: absolute; left: 8px; bottom: 36px; z-index: 11; display: flex; flex-direction: column; gap: 4px;
+/* The tour (components/tour.js): the one-time offer at the bottom left of the chart's body (over the legend and the covers,
+   under the open menus), then a box per step beside the control it is about (fixed: the toolbar of a chart group sits
+   outside the chart), the control ringed. */
+.fac-tour-offer { position: absolute; left: 8px; bottom: 36px; z-index: 9; display: flex; flex-direction: column; gap: 4px;
   width: min(280px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--fac-line, #262a33); border-radius: 8px;
   background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); font-size: 12px; line-height: 1.45;
   box-shadow: 0 6px 20px var(--fac-shadow, rgba(0, 0, 0, 0.4)); }

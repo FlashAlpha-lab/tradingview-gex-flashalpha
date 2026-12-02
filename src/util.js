@@ -3,9 +3,11 @@ export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 
 export const num = (v, d = 2) => v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+/** The unit is picked from the rounded value: 999,960 is 1.0M, not 1000.0K. */
+const reaches1000 = (v, unit, digits) => Math.abs(+(v / unit).toFixed(digits)) >= 1000;
 export const big = v => v == null ? '—'
-  : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M'
-  : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
+  : reaches1000(v, 1e6, 1) ? (v / 1e9).toFixed(2) + 'B' : reaches1000(v, 1e3, 1) ? (v / 1e6).toFixed(1) + 'M'
+  : reaches1000(v, 1, 0) ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v));
 
 /** The colour keys of one point that draw a line series' segment and its fill, by lightweight-charts series type. */
 export const GAP_KEYS = {
