@@ -98,8 +98,8 @@ export interface SymbolInfo {
     last_bar?: string | null;
     first_bar?: string | null;
     /**
-     * `stock`, `index` or `future`. A future (`ES=F`) is drawn with price and volume only: no RTH / ETH switch, no
-     * Indicators menu, no `charts()` request, no live lane.
+     * `stock`, `index` or `future`. A future (`ES=F`) has no RTH / ETH switch and no live lane; its Indicators menu has
+     * VWAP and Open interest, and the GEX indicators too when `exposure` is true.
      */
     asset_class?: string | null;
     /** Shown beside the symbol in the symbol search, which also searches it. */
@@ -112,6 +112,8 @@ export interface SymbolInfo {
     session?: { timezone: string; hours: string[][] } | null;
     /** True for a symbol in preview (listed only with `preview: true`). */
     preview?: boolean;
+    /** True for a future whose options the chart engine samples: `charts()` has its GEX layers (from the Growth plan). */
+    exposure?: boolean;
 }
 
 /** Where the chart reads its data. `chartEngineSource()` reads the FlashAlpha chart API; any backend with the same shapes works. */
@@ -579,6 +581,11 @@ export interface LayerPlugin {
      * kind their menu entries are disabled, the pick kept, with "intraday only" or "daily only" beside them.
      */
     resolutions?: 'intraday' | 'daily';
+    /**
+     * Layer ids that also draw for a future whose symbol entry says `exposure: true` (they need Growth there, as the
+     * API's futures data). Without it the plugin's layers are for stocks and indexes only.
+     */
+    onFutures?: string[];
     /**
      * What an indicator shows, per indicator name: its ⓘ in the legend, its card in the
      * Chart guide. Several plugins can fill one indicator's guide: the first one's fields win, `read` lines add up.

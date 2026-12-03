@@ -11,12 +11,13 @@ import { esc } from '../util.js';
 export function createUpsell(view) {
   const box = view.$('.fac-upsell');
   function render() {
-    if (!view.o.upsell || view.future()) { box.hidden = true; return; }
-    const { layerPlan, layerList } = view;
-    const wanted = [...view.state.layers].filter(view.locked);
+    if (!view.o.upsell || view.plainFuture()) { box.hidden = true; return; }
+    const { planOf, layerList } = view;
+    // the picks this symbol has (a future: its own and its GEX layers) above the key's plan, at the plan they need here
+    const wanted = [...view.state.layers].filter(k => view.groups.some(g => g.layers.some(([x]) => x === k)) && view.locked(k));
     if (!wanted.length) { box.hidden = true; return; }
-    const need = wanted.map(k => layerPlan[k]).sort((a, b) => planRank(a) - planRank(b))[0];
-    const names = layerList.filter(([k]) => wanted.includes(k) && layerPlan[k] === need).map(([, l]) => l);
+    const need = wanted.map(planOf).sort((a, b) => planRank(a) - planRank(b))[0];
+    const names = layerList.filter(([k]) => wanted.includes(k) && planOf(k) === need).map(([, l]) => l);
     box.innerHTML = `<span>🔒 ${esc(names.slice(0, 2).join(', '))}${names.length > 2 ? ` +${names.length - 2}` : ''}</span>`
       + (PLAN_PITCH[need] ? `<span class="pitch">${esc(PLAN_PITCH[need])}</span>` : '')
       + `<span class="plan">${esc(PLAN_NAMES[need] || need)}</span>`

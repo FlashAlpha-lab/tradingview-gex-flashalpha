@@ -57,7 +57,7 @@ export function createTour(view) {
     offerEl.setAttribute('role', 'dialog');
     offerEl.setAttribute('aria-label', 'Chart tour');
     offerEl.innerHTML = '<button type="button" class="fac-icon fac-tour-x" data-tour="close" title="Close" aria-label="Close">×</button>'
-      + `<b>New to this chart?</b><span>A 1-minute tour: ${view.future() ? 'the toolbar and the legend' : 'the toolbar, the indicators and the legend'}.</span>`
+      + `<b>New to this chart?</b><span>A 1-minute tour: ${view.plainFuture() ? 'the toolbar and the legend' : 'the toolbar, the indicators and the legend'}.</span>`
       + '<div class="fac-tour-btns"><button type="button" class="fac-primary" data-tour="start">Take the tour</button>'
       + '<button type="button" data-tour="later">Not now</button></div>';
     offerEl.addEventListener('click', e => {
@@ -137,7 +137,7 @@ export function createTour(view) {
     pop.setAttribute('aria-label', `Chart tour, step ${i + 1} of ${n}`);
     pop.innerHTML = `<div class="fac-tour-head"><span class="fac-tour-n">${i + 1} / ${n}</span>`
       + '<button type="button" class="fac-icon fac-tour-x" data-tour="close" title="Close the tour" aria-label="Close the tour">×</button></div>'
-      + `<b class="fac-tour-ttl">${esc(s.title)}</b><p>${esc((view.future() && s.future) || s.text)}</p>${s.action ? actionHtml() : ''}`
+      + `<b class="fac-tour-ttl">${esc(s.title)}</b><p>${esc((view.plainFuture() && s.future) || s.text)}</p>${s.action ? actionHtml() : ''}`
       + `<div class="fac-tour-btns">${i ? '<button type="button" data-tour="back">Back</button>' : ''}<span class="fac-spacer"></span>`
       + `<button type="button" class="fac-primary" data-tour="next">${last ? 'Done' : 'Next'}</button></div>`;
     place();

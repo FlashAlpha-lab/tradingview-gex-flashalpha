@@ -59,7 +59,7 @@ export function createIndicators(view) {
    * different plans.
    */
   function layerRow(k, label, bold = false) {
-    const plan = view.layerPlan[k] || 'free', name = bold ? `<b>${esc(label)}</b>` : esc(label);
+    const plan = view.planOf(k), name = bold ? `<b>${esc(label)}</b>` : esc(label);
     // A layer the resolution on screen does not draw (view.unfit: "daily only", "intraday only"): disabled, its pick kept.
     const hint = view.unfit(k);
     if (hint) return `<label class="fac-ind-unfit" title="${esc(label)}: ${esc(hint)}"><input type="checkbox" data-layer="${esc(k)}" ${view.active(k) ? 'checked' : ''} disabled> ${name} <span class="fac-ind-hint">${esc(hint)}</span></label>`;
@@ -73,7 +73,7 @@ export function createIndicators(view) {
   function toggleGroup(g, wanted, input) {
     if (wanted && g.layers.length && g.layers.every(([k]) => view.locked(k))) {
       input.checked = false;
-      const [k] = g.layers.slice().sort(([a], [b]) => planRank(view.layerPlan[a]) - planRank(view.layerPlan[b]))[0];
+      const [k] = g.layers.slice().sort(([a], [b]) => planRank(view.planOf(a)) - planRank(view.planOf(b)))[0];
       view.openUpgrade(k);
       return;
     }

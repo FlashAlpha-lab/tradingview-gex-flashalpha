@@ -97,6 +97,12 @@ export function mountChart(container, options, hooks = {}) {
   const stockInd = buildIndicators(plugins.filter(p => !p.futures)), futureInd = buildIndicators(plugins.filter(p => p.futures), 'fut');
   const groups = stockInd.groups.concat(futureInd.groups), homes = new Map([...stockInd.homes, ...futureInd.homes]);
   const futureLayers = new Set(futureInd.groups.flatMap(g => g.layers.map(([k]) => k)));
+  // The options layers a future also has when the chart engine samples its options (plugin.onFutures; its /v1/symbols entry
+  // says exposure: true), and the stock indicators made of those layers only: GEX Levels, Net GEX, the heatmaps...
+  const gexLayers = new Set(plugins.filter(p => !p.futures).flatMap(p => p.onFutures || []));
+  const gexGroups = stockInd.groups.filter(g => g.layers.length && g.layers.every(([k]) => gexLayers.has(k)));
+  // Only the layers of the indicators offered: one that joins an indicator without onFutures keeps that indicator off a future.
+  const gexShown = new Set(gexGroups.flatMap(g => g.layers.map(([k]) => k)));
   const plotDefs = new Map(groups.flatMap(g => g.plots.map(p => [p.id, p])));
   const defaultStyle = id => {
     const p = plotDefs.get(id) || {};
@@ -140,13 +146,27 @@ export function mountChart(container, options, hooks = {}) {
   /** What is known of the symbol on screen: its symbols() entry, filled from a future's bars answer when that had none. */
   const meta = () => (Array.isArray(state.symbols) && state.symbols.find(x => x.symbol === state.symbol)) || null;   // not a list: an error answer
   /**
-   * True for a future (asset_class "future"): price and volume only. It has no regular / extended session, no options
-   * layers (charts() is not asked), no live lane. Before any answer says what the symbol is, the chart API's own name
-   * rule decides (ROOT=F, e.g. a link that opens ES=F), so the first load asks no charts() either.
+   * True for a future (asset_class "future"): price and volume. It has no regular / extended session and no live lane; its
+   * options layers only when the engine samples them (gex()), else charts() is not asked. Before any answer says what the
+   * symbol is, the chart API's own name rule decides (ROOT=F, e.g. a link that opens ES=F), so the first load asks no charts() either.
    */
   const future = () => {
     const m = meta();
     return m && m.asset_class ? m.asset_class === 'future' : !o.source && /=F$/i.test(state.symbol || '');
+  };
+  /** True for a future whose options the chart engine samples (exposure: true in its /v1/symbols entry): it has gexLayers. */
+  const gex = () => future() && !!(meta() || {}).exposure;
+  /** A future without options data: price and volume, VWAP and Open interest only (no GEX indicator, level, alert or upsell). */
+  const plainFuture = () => future() && !gex();
+  /**
+   * The session day of a chart time (ET-as-UTC seconds), as the plugins split sessions: the ET date for a stock or an index;
+   * for a future its CME trade date, from the 18:00 ET open the next day's (Friday evening, the weekend: Monday's).
+   */
+  const sessionDay = t => {
+    if (!future()) return dayOf(t);
+    const d = new Date((t + 6 * 3600) * 1000), wd = d.getUTCDay();
+    if (wd === 6 || wd === 0) d.setUTCDate(d.getUTCDate() + (wd === 6 ? 2 : 1));
+    return d.toISOString().slice(0, 10);
   };
   /** Decimals of a price of the symbol on screen: its price_decimals (ZN=F: 6), else 2. */
   const decimals = () => {
@@ -162,12 +182,19 @@ export function mountChart(container, options, hooks = {}) {
     const mine = state.plan != null ? state.plan : state.noKey ? 'free' : null;
     return mine != null && planRank(mine) < planRank(plan);
   };
-  const locked = layer => lockedPlan(layerPlan[layer] || 'free');
+  /** The plan a layer needs on the symbol on screen: Growth at least for the options layers of a future, as the API's futures data. */
+  const planOf = layer => {
+    const p = layerPlan[layer] || 'free';
+    return future() && !futureLayers.has(layer) && planRank(p) < planRank('growth') ? 'growth' : p;
+  };
+  const locked = layer => lockedPlan(planOf(layer));
   /**
-   * A layer is on when it is picked and the plan includes it. A layer of a future (VWAP) only for a future, any other
-   * layer never for a future: the picks of one side are kept for the next symbol of that side.
+   * A layer is on when it is picked and the plan includes it. A layer of a future (VWAP) only for a future; any other layer
+   * for a stock, and for a future only when it is one of gexLayers and the engine samples that future (gex()): the picks of
+   * one side are kept for the next symbol of that side.
    */
-  const active = layer => future() === futureLayers.has(layer) && state.layers.has(layer) && !locked(layer);
+  const active = layer => (future() ? futureLayers.has(layer) || gex() && gexShown.has(layer) : !futureLayers.has(layer))
+    && state.layers.has(layer) && !locked(layer);
   /**
    * The layers of a plugin that draws on one kind of resolution only (plugin.resolutions: 'intraday' = 1m to 1h, 'daily' =
    * 1d and up). On the other kind such a layer's menu entry is disabled, its pick kept, with this hint beside it:
@@ -208,7 +235,8 @@ export function mountChart(container, options, hooks = {}) {
   const track = (action, extra) => container.dispatchEvent(new CustomEvent('flashalpha:guide', { bubbles: true,
     detail: Object.assign({ action, symbol: state.symbol }, extra) }));
   /** What the components share. */
-  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, unfit, on, active, intraday, track, future, decimals,
+  const view = { container, root, $, o, state, data, layerList, layerPlan, planOf, locked, unfit, on, active, intraday, track, future, gex,
+    plainFuture, decimals,
     /** The lightweight-charts version the chart runs on (the About menu), null when it does not say. */
     lwVersion: typeof LW.version === 'function' ? LW.version() : null,
     frame: () => (hooks.frame && hooks.frame()) || root,
@@ -224,8 +252,8 @@ export function mountChart(container, options, hooks = {}) {
       global.open(href, '_blank', 'noopener');
     },
     call, api: null, applySetting: null, screenshot: null, closeMenus: () => {},
-    /** The indicators of the symbol on screen: a future's own, else those of a stock or an index. */
-    get groups() { return future() ? futureInd.groups : stockInd.groups; },
+    /** The indicators of the symbol on screen: a stock's or an index's; a future's own, after its GEX ones when it has them. */
+    get groups() { return !future() ? stockInd.groups : gex() ? gexGroups.concat(futureInd.groups) : futureInd.groups; },
     styles, defaultStyle, corePlugin: levelsPlugin,
     /** An indicator is on when one of its layers is on (drawn, or hidden with the legend's 👁). */
     groupOn: g => g.layers.some(([k]) => active(k)),
@@ -340,6 +368,15 @@ export function mountChart(container, options, hooks = {}) {
   let candles = null, started = false, destroyed = false;
   const ctx = {
     LW, chart, root, options: o, colors: COLORS, level, intraday, on, lockedPlan, upgradeHref: view.upgradeHref, openUpgrade: view.openUpgrade,
+    /** True for a future (its sessions are CME trade dates: util.dayOf; it has no regular-hours session). */
+    future,
+    /** Where the symbol's session opens, in seconds of the ET day: 09:30 for a stock or an index; a future's own (18:00 for
+     * ES=F, from its session hours), its first bar of a trade date. */
+    sessionOpen: () => {
+      if (!future()) return 34200;
+      const [h, m] = String((((meta() || {}).session || {}).hours || [['18:00']])[0][0]).split(':').map(Number);
+      return Number.isFinite(h) ? h * 3600 + (m || 0) * 60 : 64800;
+    },
     /** True for a layer that is on but hidden with the legend's 👁 (on() is false for it): e.g. keep its pane, empty. */
     hidden: hiddenLayer,
     /** True when the last load's answer gave API layer `apiLayer` as status "gated" (the key's plan does not include it). */
@@ -381,7 +418,7 @@ export function mountChart(container, options, hooks = {}) {
     get reservedRight() { return state.right; },
     /** Draws again from the last answer, no request: every plugin's draw(), then the legend. */
     redraw: () => view.redraw(),
-    util: { etTime, dayOf, sessionOf, floorIndex, esc, num, big, cutGaps, RES_SECONDS },
+    util: { etTime, dayOf: sessionDay, sessionOf, floorIndex, esc, num, big, cutGaps, RES_SECONDS },
   };
   // Plugins attach before the candles exist, so the series they add are drawn behind them. Each gets the context with
   // addControl putting its options into its own indicator's Settings, or into the indicator it names. apiLayers gets the
@@ -448,13 +485,20 @@ export function mountChart(container, options, hooks = {}) {
    * A future's bars answer says what it is (assetClass, priceDecimals, name, sessionHours): kept when symbols() did not,
    * also for a symbol the list does not have (setSymbol to a future, the list without the preview symbols).
    */
+  /**
+   * What a future's bars answer says of it, for a symbol the symbols list has no entry for (a page that lists stocks only): its
+   * asset class, price decimals, name, hours, and exposure (its GEX layers). True when that answer turned the GEX layers on.
+   */
   function noteMeta(r) {
-    if (!r || r.assetClass == null) return;
+    if (!r || r.assetClass == null) return false;
     let m = meta();
     if (!m) state.symbols.push(m = { symbol: state.symbol });
-    if (m.asset_class) return;
-    Object.assign(m, { asset_class: r.assetClass, price_decimals: r.priceDecimals, name: m.name || r.name, session: r.sessionHours });
+    const had = gex(), known = !!m.asset_class;
+    if (!known) Object.assign(m, { asset_class: r.assetClass, price_decimals: r.priceDecimals, name: m.name || r.name, session: r.sessionHours });
+    if (r.exposure === true) m.exposure = true;
+    if (known && had === gex()) return false;
     toolbar.render();
+    return !had && gex();
   }
   /** True while the price scale fits the data (the Settings menu's Auto scale). */
   view.scaleAuto = () => display.autoScale();
@@ -531,7 +575,7 @@ export function mountChart(container, options, hooks = {}) {
   /** The API layers the enabled chart layers need, plugin by plugin (the core levels plugin first). */
   function apiLayers() {
     const l = new Set();
-    if (future()) return [];
+    if (future() && !gex()) return [];
     asking = true;
     try {
       for (const { plugin, pctx } of handles) {
@@ -644,11 +688,14 @@ export function mountChart(container, options, hooks = {}) {
     }
     Object.assign(raw, { bars: r.bars.filter(b => b.open != null), charts: c || {}, layers, q, whole: !o.source && !!sessions });
     updatePlan(c);
-    noteMeta(r);
+    const learnt = noteMeta(r);
     applyDecimals();
     draw(keepView ? 'keep' : 'fit');
     status(`${data.bars.length} bars · ${Math.round(performance.now() - t0)} ms`);
     if (data.bars.length) view.tour.drawn();          // a first-time reader is offered the tour once the chart shows bars
+    // The bars answer just said this future has GEX layers (no symbols entry for it): the picked ones are asked now.
+    const more = learnt && raw.bars.length ? apiLayers().filter(x => !q.includes(x)) : [];
+    if (more.length) await loadLayers(more);
   }
 
   /**

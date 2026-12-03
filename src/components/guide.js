@@ -80,11 +80,11 @@ export function createGuide(view) {
     const ind = withIndicators();
     const steps = [
       [o.symbolButtons ? 'Pick a symbol and an interval' : 'Pick an interval', 'At the top left of the toolbar.'],
-      ind && ['Turn on an indicator', view.future() ? 'ƒx Indicators: VWAP, the average price of the session weighted by volume. On daily charts: Open interest.'
+      ind && ['Turn on an indicator', view.plainFuture() ? 'ƒx Indicators: VWAP, the average price of the session weighted by volume. On daily charts: Open interest.'
         : 'ƒx Indicators. Start with GEX Levels: the call wall, the put wall and the gamma flip.'],
-      ['Read the legend', 'Top left: the values at the bar under your cursor.' + (view.future() ? '' : ' Hover or tap ⓘ next to an indicator\'s name for what it shows.')],
+      ['Read the legend', 'Top left: the values at the bar under your cursor.' + (view.plainFuture() ? '' : ' Hover or tap ⓘ next to an indicator\'s name for what it shows.')],
       ['Move around', 'Drag to scroll, wheel or pinch to zoom. The buttons under the chart pick a range.'],
-      o.alerts !== false && ['Set an alert', view.future() ? 'Alert: get told when the price crosses a price you set, while the chart is open.'
+      o.alerts !== false && ['Set an alert', view.plainFuture() ? 'Alert: get told when the price crosses a price you set, while the chart is open.'
         : 'Alert: get told when the price crosses a level, while the chart is open.'],
     ].filter(Boolean);
     return `<ol class="fac-gd-steps">${steps.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>`
@@ -94,9 +94,9 @@ export function createGuide(view) {
   function cardAction(g) {
     const open = g.layers.filter(([k]) => !view.locked(k));
     if (!open.length) {
-      const [k] = g.layers.slice().sort(([a], [b]) => planRank(view.layerPlan[a]) - planRank(view.layerPlan[b]))[0] || [];
+      const [k] = g.layers.slice().sort(([a], [b]) => planRank(view.planOf(a)) - planRank(view.planOf(b)))[0] || [];
       if (k == null) return '';
-      return `<a class="fac-gd-act fac-lock" href="${esc(view.upgradeHref(k))}" ${view.ctaAttrs(k)} target="_blank" rel="noopener">🔒 ${esc(planName(view.layerPlan[k] || 'free'))}</a>`;
+      return `<a class="fac-gd-act fac-lock" href="${esc(view.upgradeHref(k))}" ${view.ctaAttrs(k)} target="_blank" rel="noopener">🔒 ${esc(planName(view.planOf(k)))}</a>`;
     }
     const on = view.groupOn(g);
     return `<button type="button" class="fac-gd-act${on ? ' on' : ''}" data-gd-toggle="${esc(g.id)}">${on ? 'Turn off' : 'Turn on'}</button>`;
@@ -118,14 +118,14 @@ export function createGuide(view) {
       o.symbolButtons && ['Symbol', 'Search and switch the symbol.'],
       ['Interval', '1 minute to 1 week per bar.'],
       ['Chart type', 'Candles, bars, line, area, Heikin Ashi…'],
-      withIndicators() && ['ƒx Indicators', fut ? 'Turn VWAP or Open interest on or off. ⚙ sets its style.'
+      withIndicators() && ['ƒx Indicators', view.plainFuture() ? 'Turn VWAP or Open interest on or off. ⚙ sets its style.'
         : 'Turn indicators on or off. ⚙ sets an indicator\'s inputs and style; 🔒 needs a higher plan.'],
-      o.alerts !== false && ['Alert', fut ? 'A notice when the price crosses a price you set.' : 'A notice when the price crosses a level or a price you set.'],
+      o.alerts !== false && ['Alert', view.plainFuture() ? 'A notice when the price crosses a price you set.' : 'A notice when the price crosses a level or a price you set.'],
       o.layoutMenu && ['Layout', 'One to four charts side by side.'],
       ['Settings', 'Theme, price scale, crosshair, what the legend shows.'],
       ['Fullscreen · Screenshot', 'Fill the screen; save the chart as a picture.'],
       !fut && ['Live / Delayed', 'Whether the prices are live or behind the market.'],
-      !fut && ['Legend', 'Hover an indicator\'s name for hide, options and remove; ⓘ for what it shows.'],
+      !view.plainFuture() && ['Legend', 'Hover an indicator\'s name for hide, options and remove; ⓘ for what it shows.'],
       ['Under the chart', fut ? 'Range (1D to 1Y), ET clock, % / log / auto price scale.'
         : 'Range (1D to 1Y), session (regular or extended hours), ET clock, % / log / auto price scale.'],
     ].filter(Boolean);

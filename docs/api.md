@@ -204,7 +204,8 @@ itself, and it aborts the reads of a symbol the user has left. `/futures.html#ES
 
 **`GET /v1/symbols`**: the fields of a stock entry plus `name`, `price_decimals`, `session` and `product_group`. A
 released future is in the list; one in preview only with `?preview=1`, and then with `"preview": true` (a released one
-has no such field).
+has no such field). A future the exposure sampler takes (`Chart:Exposure:Futures`, the worker's and every reader's
+setting) also has `"exposure": true`: `/v1/charts` has its GEX layers. Any other entry has no such field.
 
 ```json
 { "symbol": "ES=F", "asset_class": "future", "enabled_from": "2025-11-26", "first_bar": "2025-11-26T00:00:00Z",
@@ -287,12 +288,21 @@ is taken in this body). They are camelCase like the bar fields here. A stock bod
 
 A stock or index bar never has `contract`, `tradeDate`, `closeKind` or one of the four settlement fields.
 
-**`GET /v1/charts/{symbol}`**: a future has bars only. Every layer asked answers `"status": "missing"` with `count` 0 and
-an empty list (`expiries`: null), as a stock with no rows does; `gated` and `unsupported_resolution` are answered as for a
-stock.
+**`GET /v1/charts/{symbol}`**: a future the exposure sampler takes (`"exposure": true` in `/v1/symbols`) has `exposure`,
+`strikes`, `expiries`, `metrics`, `levels_daily` (one row per trade date at its 17:00 ET close), `daily` (the open row 5
+minutes after the 18:00 ET open, the close row with the session range after 17:00 ET) and `events`, all over its CME
+session, sampled in its trading hours from the day the sampler started on it (no history before). They are read on the CME session (`"session": "cme"` whatever is asked; `sessions=N` counts CME trade dates),
+each bucket with its own levels (no session-fixed levels: CME open interest lands during the session), the strike band
+from its sampled spot, no screener fallback and no `missing_minutes`. A future the sampler does not take answers every
+layer `"status": "missing"` with `count` 0 and an empty list (`expiries`: null) without a read. A future's `/v1/bars`
+answer also says `"exposure": true` when the sampler takes it. A minute whose futures options feed is over 10 minutes old
+(a CME holiday or a halt) is not stored. Every layer
+of a future needs the **Growth** plan or higher (`gated` below it), as the API's futures data does; `unsupported_resolution`
+is answered as for a stock.
 
 **`/v1/live`**: no live bars for a future yet. A `sub` for a released future is accepted and stays silent; poll
-`/v1/bars/{symbol}/latest`. The widget (1.5.0) opens no live connection for a future and does not ask `/v1/charts`.
+`/v1/bars/{symbol}/latest`. The widget (1.5.0) opens no live connection for a future; it asks `/v1/charts` only for a
+future with `"exposure": true` (the release after 1.5.4), for the GEX indicators picked, and refreshes them by polling.
 Its VWAP for a future (1.5.2) is computed in the browser from the bars' `vwap`, `volume`, `tradeDate` and `contract`.
 Its Open interest pane (1.5.3, on 1d and 1w) draws the `openInterest` of the daily bars.
 

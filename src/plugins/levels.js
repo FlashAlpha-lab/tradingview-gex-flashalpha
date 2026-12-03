@@ -70,6 +70,8 @@ export function faded(c) {
 export const levelsPlugin = {
   indicator: CORE_INDICATOR,
   layers: [['levels', 'Walls & gamma flip'], ['maxpain', 'Max pain']],
+  /** Also drawn for a future whose options the chart engine samples (exposure: true): both come from its exposure rows. */
+  onFutures: ['levels', 'maxpain'],
   /** What GEX Levels shows: the Indicators menu, its ⓘ, its card in the chart guide (components/guide.js). */
   guide: {
     [CORE_INDICATOR]: {
@@ -149,7 +151,8 @@ export const levelsPlugin = {
       if (!ctx.intraday() || !row) return null;
       const at = row.as_of ? etTime(row.as_of) : row.time;
       let bar = null;
-      for (let i = ctx.bars.length - 1; i >= 0 && !bar; i--) if (sessionOf(ctx.bars[i].time) === 'rth') bar = ctx.bars[i];
+      // the last regular-hours bar of a stock; any bar of a future (its CME session has no regular hours)
+      for (let i = ctx.bars.length - 1; i >= 0 && !bar; i--) if (ctx.future() || sessionOf(ctx.bars[i].time) === 'rth') bar = ctx.bars[i];
       const step = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 }[ctx.resolution] || 60;
       const now = etTime(new Date().toISOString()), trading = !!bar && now - (bar.time + step) < STALE_MINUTES * 60;
       // from the bar's end, or now while it is open: from its start levels taken in a 15m or 1h bar never read late

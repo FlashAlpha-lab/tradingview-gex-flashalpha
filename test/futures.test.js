@@ -17,8 +17,8 @@ import { JSDOM } from 'jsdom';
 const FUTURES = [['ZN=F', '10-Year T-Note', 6, 'Rates'], ['ES=F', 'E-mini S&P 500', 2, 'Equity index'], ['NQ=F', 'E-mini Nasdaq-100', 2, 'Equity index'],
   ['GC=F', 'Gold', 2, 'Metals'], ['6E=F', 'Euro FX', 5, 'FX'], ['ZT=F', '2-Year T-Note', 8, 'Rates'], ['CL=F', 'Crude Oil WTI', 2, 'Energy']];
 const HOURS = { timezone: 'America/New_York', hours: [['18:00', '17:00']] };
-const entry = ([symbol, name, price_decimals, product_group]) => ({ symbol, asset_class: 'future', name, price_decimals, product_group,
-  session: HOURS, preview: true });
+const entry = ([symbol, name, price_decimals, product_group], exposure = []) => Object.assign({ symbol, asset_class: 'future', name,
+  price_decimals, product_group, session: HOURS, preview: true }, exposure.includes(symbol) ? { exposure: true } : {});
 const STOCKS = [{ symbol: 'SPY', asset_class: 'stock', last_bar: '2026-11-13T20:45:00Z' }, { symbol: 'SPX', asset_class: 'index' }, { symbol: 'AAPL', asset_class: 'stock' }];
 const priceOf = s => (s === 'ZN=F' ? 110.5 : s === 'ZT=F' ? 104.1171875 : 5000);
 
@@ -30,26 +30,26 @@ function nightBars(symbol, n = 12) {
     contract: 'X', tradeDate: '2026-11-13' }));
 }
 /** The body of /v1/bars for a symbol: a future's also says what it is. */
-function barsBody(symbol, bars) {
+function barsBody(symbol, bars, exposure = []) {
   const f = FUTURES.find(x => x[0] === symbol);
   return Object.assign({ symbol, resolution: '5m', session: f ? 'cme' : 'rth', adjust: 'none', count: bars.length, bars },
-    f ? { assetClass: 'future', priceDecimals: f[2], name: f[1], sessionHours: HOURS } : {});
+    f ? { assetClass: 'future', priceDecimals: f[2], name: f[1], sessionHours: HOURS } : {}, f && exposure.includes(symbol) ? { exposure: true } : {});
 }
 
 /** The chart API over fetch: /v1/symbols (the futures only with ?preview=1), /v1/bars (`bars(symbol, resolution)`), /v1/charts. Records every URL. */
-function fakeApi({ busy = false, bars = s => nightBars(s) } = {}) {
+function fakeApi({ busy = false, bars = s => nightBars(s), exposure = [], plan = 'growth' } = {}) {
   const urls = [];
   const fn = async url => {
     urls.push(String(url));
     const u = new URL(String(url), 'https://example.com');
     const json = body => ({ status: 200, json: async () => JSON.parse(JSON.stringify(body)) });
-    if (u.pathname === '/v1/symbols') return json(u.searchParams.get('preview') === '1' ? STOCKS.concat(FUTURES.map(entry)) : STOCKS);
+    if (u.pathname === '/v1/symbols') return json(u.searchParams.get('preview') === '1' ? STOCKS.concat(FUTURES.map(f => entry(f, exposure))) : STOCKS);
     const symbol = decodeURIComponent(u.pathname.split('/')[3] || '');
     if (u.pathname.startsWith('/v1/bars/')) {
       if (fn.busy) return { status: 503, json: async () => ({ error: 'questdb_unavailable' }) };
-      return json(barsBody(symbol, bars(symbol, u.searchParams.get('resolution'))));
+      return json(barsBody(symbol, bars(symbol, u.searchParams.get('resolution')), exposure));
     }
-    if (u.pathname.startsWith('/v1/charts/')) return json({ plan: 'growth', layers: {}, exposure: [] });
+    if (u.pathname.startsWith('/v1/charts/')) return json({ plan, layers: {}, exposure: [] });
     return json({ error: 'not_found' });
   };
   fn.urls = urls; fn.busy = busy;
@@ -315,6 +315,53 @@ describe('a future', () => {
     await tick(30);
     assert.equal(calls.length, 1, 'only a name: read like any symbol');
     assert.ok(!off(b, '[data-g="session"]'));
+  });
+});
+
+describe('GEX layers for a future the chart engine samples (its /v1/symbols entry says exposure: true)', () => {
+  const gexApi = plan => fakeApi({ exposure: ['ES=F'], plan });
+  const locks = el => [...el.querySelectorAll('.fac-ind-list .fac-lock')].map(a => a.textContent.replace(/\s+/g, ' ').trim());
+
+  it('its Indicators menu has GEX Levels before VWAP and Open interest; picked, they are asked from /v1/charts; no session switch, no live lane', async () => {
+    const { chart, el, api } = open({ preview: true, live: true, layers: ['levels', 'maxpain'] }, gexApi('growth'));
+    await tick(60);
+    assert.deepEqual(indicators(el), ['GEX Levels', ...FUTURE_INDICATORS]);
+    assert.equal(api.count('/v1/charts/ES%3DF'), 1, 'the picked GEX layers are asked');
+    assert.match(new URL(api.urls.find(x => x.includes('/v1/charts/ES'))).searchParams.get('layers'), /exposure/);
+    assert.ok(off(el, '[data-g="session"]'), 'still one CME session');
+    assert.equal(MockSocket.all.length, 0, 'no live lane: the engine pushes no futures levels');
+    assert.deepEqual(locks(el), [], 'Growth: nothing locked');
+
+    await chart.setSymbol('NQ=F');                 // in the list without exposure: as before
+    await tick(60);
+    assert.deepEqual(indicators(el), FUTURE_INDICATORS);
+    assert.equal(api.count('/v1/charts/NQ'), 0);
+    assert.deepEqual(chart.layers, ['levels', 'maxpain'], 'the picks are kept');
+  });
+
+  it('a chart without the futures in its symbols list (no preview) learns exposure from the bars answer and loads the picked layers', async () => {
+    const { chart, el, api } = open({ layers: ['levels'] }, gexApi('growth'));       // no preview: /v1/symbols lists stocks only
+    await tick(80);
+    assert.deepEqual(indicators(el), ['GEX Levels', ...FUTURE_INDICATORS]);
+    assert.equal(api.count('/v1/charts/ES%3DF'), 1, 'the picked layer is asked once the bars answer says exposure');
+    await chart.setSymbol('NQ=F');
+    await tick(60);
+    assert.deepEqual(indicators(el), FUTURE_INDICATORS, 'NQ=F: its bars answer has no exposure');
+    assert.equal(api.count('/v1/charts/NQ'), 0);
+  });
+
+  it('below Growth its GEX layers are locked with "Growth", as futures data is in the API; a stock on the same plan keeps them open', async () => {
+    const { chart, el, api } = open({ preview: true, layers: ['levels'] }, gexApi('basic'));
+    await tick(60);
+    assert.ok(locks(el).length > 0 && locks(el).every(t => /Growth$/.test(t)), locks(el).join(' | '));
+    const asked = api.count('/v1/charts/ES%3DF');
+    await chart.reload();
+    await tick(30);
+    assert.equal(api.count('/v1/charts/ES%3DF'), asked, 'locked: not asked again');
+
+    await chart.setSymbol('SPY');
+    await tick(60);
+    assert.deepEqual(locks(el), [], 'Basic opens GEX Levels on a stock');
   });
 });
 

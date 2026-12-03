@@ -426,10 +426,11 @@ export function createToolbar(view) {
     buttons('range', RANGES.filter(([, d]) => d <= (MAX_DAYS[state.res] || d)), v => v === state.days, v => api.setRange(v));
     buttons('session', [['RTH', 'rth', 'Regular trading hours: 9:30 to 16:00 ET'],
       ['ETH', 'eth', 'Extended trading hours: adds pre-market and after-hours']], v => v === o.session, v => api.setSession(v));
-    // A future: one CME session (no RTH / ETH switch) and no options data (no plugin controls, no levels note); its
-    // Indicators menu lists the indicators of a future (view.groups: VWAP, Open interest).
-    const fut = view.future();
-    for (const el of [$('[data-g="session"]'), $('.fac-note'), ...toolbarControls]) if (el) el.classList.toggle('fac-off', fut);
+    // A future: one CME session (no RTH / ETH switch). Without options data also no plugin controls and no levels note; its
+    // Indicators menu lists the indicators of the symbol (view.groups).
+    const session = $('[data-g="session"]');
+    if (session) session.classList.toggle('fac-off', view.future());
+    for (const el of [$('.fac-note'), ...toolbarControls]) if (el) el.classList.toggle('fac-off', view.plainFuture());
     const indMenu = $('.fac-ind-menu');
     if (indMenu) indMenu.classList.toggle('fac-off', !view.groups.length);
     if (view.indicators) view.indicators.render();

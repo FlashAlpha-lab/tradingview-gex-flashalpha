@@ -24,6 +24,21 @@
   twice as long after each busy answer in a row, up to 4 minutes) instead of asking at every move at the left edge.
 - Fix: the first-time tour is no longer offered on a chart the page does not show (for example in a page tab that is
   not open); a chart on screen gets it, or that chart once it shows.
+- **Every indicator of a stock for futures the chart engine samples.** A future that says `exposure: true` (its
+  `/v1/symbols` entry, or its bars answer for a page that lists stocks only) has the GEX indicators in its Indicators menu,
+  before VWAP and Open interest: GEX Levels (walls, gamma flip, max pain, 0DTE magnet), Net GEX, the strike heatmap, the GEX
+  profile, the expiry heatmap, Expected move, Level events and the 0DTE hedging flow; on 1d its daily levels. They are asked
+  from `/v1/charts` like a stock's and need the **Growth** plan or higher on a future (the API's futures data starts at
+  Growth): below it they show 🔒 Growth, in the menu, the guide and the upsell box.
+  - The scope and basis controls, the levels note, level alerts and the full tour and guide come with them.
+  - Sessions split at the future's CME open (`ctx.util.dayOf` is its trade date: 18:00 ET opens the next day's session);
+    the expected-move band and the first hedging-flow bar start at that open (`ctx.sessionOpen()`); `ctx.future()` for
+    plugins. No RTH / ETH switch and no live lane for any future: the GEX layers refresh with the chart.
+  - A plugin names the layers it also draws on such a future with `onFutures`; an indicator with a layer that has none is
+    not offered on a future.
+- A future without `exposure` is unchanged: price and volume, VWAP and Open interest, no `/v1/charts` request.
+- A stock or index chart is unchanged.
+
 
 ## 1.5.4 — 2026-12-02
 

@@ -284,7 +284,7 @@ export function createAlerts(view, deps) {
   function renderTargets() {
     if (!targetSel) return;
     const was = targetSel.value;
-    targetSel.innerHTML = TARGETS.filter(([k]) => k === 'price' || !view.future()).map(([k, l]) => {
+    targetSel.innerHTML = TARGETS.filter(([k]) => k === 'price' || !view.plainFuture()).map(([k, l]) => {
       if (k === 'price') return `<option value="price">${esc(l)}</option>`;
       const v = deps.level(k);
       return `<option value="${k}"${v == null ? ' disabled' : ''}>${esc(l)} ${v == null ? '—' : esc(num(v))}</option>`;
