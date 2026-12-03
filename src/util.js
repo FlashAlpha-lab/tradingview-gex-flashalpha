@@ -1,6 +1,19 @@
 /** Escapes text for innerHTML: symbols, statuses and details come from the host page or the API. */
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+/**
+ * True when the page renders `el`: no display: none on it or around it (a page tab that is not open, a closed <details>).
+ * The tour offer and the new-version banner go to a chart the reader can see.
+ */
+export function rendered(el) {
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility();
+  const view = el.ownerDocument && el.ownerDocument.defaultView;
+  for (let x = el; x; x = x.parentElement) {
+    if (x.hidden || (view && view.getComputedStyle(x).display === 'none')) return false;
+  }
+  return true;
+}
+
 export const num = (v, d = 2) => v == null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /** The unit is picked from the rounded value: 999,960 is 1.0M, not 1000.0K. */

@@ -1,5 +1,5 @@
 import { chartTime, fakeLW, fakeSource, host, hourlySource, observers, sessionData, shown, tick } from './helpers.js';
-import { describe, it, mock } from 'node:test';
+import { afterEach, describe, it, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import FlashAlphaChart, { mount, registerLayers, setLicenseKey } from '../src/index.js';
 
@@ -7,8 +7,12 @@ const open = (el, opts = {}) => {
   const LW = fakeLW();
   const source = opts.source || fakeSource();
   const chart = mount(el, Object.assign({ symbol: 'SPX', refresh: 0, lightweightCharts: LW, source, storage: false }, opts));
+  opened.push(chart);
   return { LW, source, chart, c: () => LW.charts[0] };
 };
+// A test that fails before its chart.destroy() would leave the chart's timers running and the run would never end.
+const opened = [];
+afterEach(() => { for (const chart of opened.splice(0)) { try { chart.destroy(); } catch (e) { /* already gone */ } } });
 
 describe('mount', () => {
   it('needs lightweight-charts', () => {
@@ -131,13 +135,13 @@ describe('mount', () => {
     chart.destroy();
   });
 
-  it('has Chart guide, Settings, Fullscreen, screenshot and Sign up on the right; the plan name once signed in', async () => {
+  it('has Chart guide, Settings, Fullscreen, screenshot, Sign up and About (last) on the right; the plan name once signed in', async () => {
     const el = host();
     const { chart } = open(el, { layouts: false });
     const right = el.querySelector('.fac-bar .fac-right');
     assert.equal(right.querySelector('.fac-account').hidden, true, 'nothing before the first answer');
     await tick();
-    assert.deepEqual([...right.querySelectorAll('button')].map(b => b.title), ['Chart guide', 'Settings', 'Fullscreen', 'Take a screenshot']);
+    assert.deepEqual([...right.querySelectorAll('button')].map(b => b.title), ['Chart guide', 'Settings', 'Fullscreen', 'Take a screenshot', 'About']);
     const signup = right.querySelector('.fac-account');
     assert.equal(signup.hidden, false);
     assert.equal(signup.textContent, 'Sign up');
@@ -479,44 +483,49 @@ describe('mount', () => {
   });
 
   it('shows the levels in the legend with the change vs the previous session, and no key levels text', async () => {
-    const el = host();
-    const { c, chart } = open(el, { source: hourlySource(), resolution: '1h', days: 3, layers: ['levels'] });
-    await tick();
-    const legend = shown(el.querySelector('.fac-legend .lv'));
-    // the price climbs one a bar: by the last bar it has closed above the day's call wall (breaks not shown by default);
-    // each level with its distance from spot, then its change vs the previous session
-    assert.match(legend, /^GEX LevelsSpot [\d,.]+ \(\+[\d.]+\)Call wall [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)Put wall [\d,.]+ \(−[\d.]+%\) \(−1\.00\)Gamma flip [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)As of ([A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d\d ET$/,
-      'with the day when the newest row is on another day than the newest regular-hours bar (a run between midnight and the open)');
-    // the lines are cut between sessions: the first row of each new session is a gap, every other row has its value
-    const call = c().series.find(s => s.opts.title === 'Call wall').data, day = t => new Date(t * 1000).toISOString().slice(0, 10);
-    const firsts = call.filter((p, i) => i > 0 && day(p.time) !== day(call[i - 1].time));
-    assert.ok(firsts.length >= 2 && firsts.every(p => p.value == null), 'a gap at each new session');
-    assert.ok(call.filter((p, i) => i === 0 || day(p.time) === day(call[i - 1].time)).every(p => p.value != null));
-    // the overlay draws each session's level as its own flat segment (from the session's first bar, no vertical step)
-    const overlay = c().series[0].primitives[0], sessions = [...new Set(c().series[0].data.map(b => day(b.time)))];
-    // (a broken wall is drawn faded from the break on: its own segment, in the same session)
-    const callLines = overlay.data.lines.filter(l => l.color === '#059669' || l.color === 'rgba(5, 150, 105, 0.35)');
-    assert.ok(callLines.every(l => day(l.from) === day(l.to) && l.width === 2 && l.style === 0), 'never across sessions');
-    assert.deepEqual([...new Set(callLines.map(l => day(l.from)))], sessions, 'each session has its call wall');
-    assert.equal('days' in overlay.data, false, 'no day bands');
-    // the session under the crosshair is in focus (the overlay veils the others); none off the chart
-    assert.equal(overlay.data.focus, null);
-    const bars = c().series[0].data, mid = bars[Math.floor(bars.length / 2)].time;
-    c().crosshair.forEach(fn => fn({ time: mid, point: { x: 0, y: 0 } }));
-    const f = overlay.data.focus;
-    assert.ok(f && f.from <= mid && mid <= f.to, 'the hovered session');
-    assert.ok(f.from > bars[0].time && f.to < bars.at(-1).time, 'that session only');
-    c().crosshair.forEach(fn => fn({ time: null, point: null }));
-    assert.equal(overlay.data.focus, null, 'off the chart: nothing veiled');
-    assert.equal(el.querySelector('.fac-keys'), null, 'nothing next to Indicators');
-    assert.equal(el.querySelector('.fac-ind-menu').nextElementSibling.className, 'fac-menu fac-alerts', 'then the Alert menu');
-    assert.equal(el.querySelector('.fac-alerts').nextElementSibling.className, 'fac-spacer');
-    chart.destroy();
-    const bare = host();
-    const c2 = open(bare, { source: hourlySource(), resolution: '1h', days: 3, controls: false }).chart;
-    await tick();
-    assert.equal(bare.querySelector('.fac-keys'), null, 'nor under the chart without a toolbar');
-    c2.destroy();
+    // At a fixed time, 02:02 ET on a trading day: in regular hours the hourly rows of this source read late from 10
+    // minutes past each hour, and the legend then writes "As of" first (levels-freshness.test.js covers that).
+    mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-13T07:02:00Z') });
+    try {
+      const el = host();
+      const { c, chart } = open(el, { source: hourlySource(), resolution: '1h', days: 3, layers: ['levels'] });
+      await tick();
+      const legend = shown(el.querySelector('.fac-legend .lv'));
+      // the price climbs one a bar: by the last bar it has closed above the day's call wall (breaks not shown by default);
+      // each level with its distance from spot, then its change vs the previous session
+      assert.match(legend, /^GEX LevelsSpot [\d,.]+ \(\+[\d.]+\)Call wall [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)Put wall [\d,.]+ \(−[\d.]+%\) \(−1\.00\)Gamma flip [\d,.]+ \(−[\d.]+%\) \(\+1\.00\)As of ([A-Z][a-z]{2} \d{1,2} )?\d{1,2}:\d\d ET$/,
+        'with the day when the newest row is on another day than the newest regular-hours bar (a run between midnight and the open)');
+      // the lines are cut between sessions: the first row of each new session is a gap, every other row has its value
+      const call = c().series.find(s => s.opts.title === 'Call wall').data, day = t => new Date(t * 1000).toISOString().slice(0, 10);
+      const firsts = call.filter((p, i) => i > 0 && day(p.time) !== day(call[i - 1].time));
+      assert.ok(firsts.length >= 2 && firsts.every(p => p.value == null), 'a gap at each new session');
+      assert.ok(call.filter((p, i) => i === 0 || day(p.time) === day(call[i - 1].time)).every(p => p.value != null));
+      // the overlay draws each session's level as its own flat segment (from the session's first bar, no vertical step)
+      const overlay = c().series[0].primitives[0], sessions = [...new Set(c().series[0].data.map(b => day(b.time)))];
+      // (a broken wall is drawn faded from the break on: its own segment, in the same session)
+      const callLines = overlay.data.lines.filter(l => l.color === '#059669' || l.color === 'rgba(5, 150, 105, 0.35)');
+      assert.ok(callLines.every(l => day(l.from) === day(l.to) && l.width === 2 && l.style === 0), 'never across sessions');
+      assert.deepEqual([...new Set(callLines.map(l => day(l.from)))], sessions, 'each session has its call wall');
+      assert.equal('days' in overlay.data, false, 'no day bands');
+      // the session under the crosshair is in focus (the overlay veils the others); none off the chart
+      assert.equal(overlay.data.focus, null);
+      const bars = c().series[0].data, mid = bars[Math.floor(bars.length / 2)].time;
+      c().crosshair.forEach(fn => fn({ time: mid, point: { x: 0, y: 0 } }));
+      const f = overlay.data.focus;
+      assert.ok(f && f.from <= mid && mid <= f.to, 'the hovered session');
+      assert.ok(f.from > bars[0].time && f.to < bars.at(-1).time, 'that session only');
+      c().crosshair.forEach(fn => fn({ time: null, point: null }));
+      assert.equal(overlay.data.focus, null, 'off the chart: nothing veiled');
+      assert.equal(el.querySelector('.fac-keys'), null, 'nothing next to Indicators');
+      assert.equal(el.querySelector('.fac-ind-menu').nextElementSibling.className, 'fac-menu fac-alerts', 'then the Alert menu');
+      assert.equal(el.querySelector('.fac-alerts').nextElementSibling.className, 'fac-spacer');
+      chart.destroy();
+      const bare = host();
+      const c2 = open(bare, { source: hourlySource(), resolution: '1h', days: 3, controls: false }).chart;
+      await tick();
+      assert.equal(bare.querySelector('.fac-keys'), null, 'nor under the chart without a toolbar');
+      c2.destroy();
+    } finally { mock.timers.reset(); }
   });
 
   it('a new symbol fits its data: time scale and price scales (a dragged price scale would miss SPX after SPY)', async () => {
@@ -951,7 +960,7 @@ describe('mount', () => {
     r.chart.destroy();
   });
 
-  it('says it is loading until the first window is drawn', async () => {
+  it('shows the FlashAlpha loader until the first window is drawn', async () => {
     const el = host();
     const fast = fakeSource();
     let answer;
@@ -959,7 +968,10 @@ describe('mount', () => {
     const { chart } = open(el, { source: slow });
     await tick();
     const box = el.querySelector('.fac-empty');
-    assert.equal(box.textContent, 'Loading SPX…');
+    assert.equal(box.textContent, 'Loading SPX…', 'for screen readers');
+    assert.equal(box.querySelector('.fac-ld').getAttribute('role'), 'status');
+    assert.ok(box.querySelector('.fac-ld svg.fac-ld-art'), 'the logo and the line');
+    assert.ok(box.querySelector('.fac-ld .fac-sr'));
     assert.equal(box.style.display, 'flex');
     assert.ok(box.classList.contains('fac-loading'));
     answer();

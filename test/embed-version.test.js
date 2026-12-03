@@ -17,3 +17,14 @@ it('the demo page structured data carries the package version', () => {
   const page = ['private/public-repo/index.html', 'index.html'].find(p => existsSync(new URL('../' + p, import.meta.url)));
   assert.equal((read(page).match(/"version": "([^"]+)"/) || [])[1], pkg.version);
 });
+
+// Browsers and the CDN keep embed.js for hours, so the demo page (the one file with a short cache) names the version in
+// the URL it loads embed.js from: a stale embed.js would keep asking for the core of an older version.
+it('the demo page loads embed.js with the package version in its URL', () => {
+  const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  const pkg = JSON.parse(read('package.json'));
+  const page = 'private/public-repo/index.html';
+  if (!existsSync(new URL('../' + page, import.meta.url))) return;          // the public repo has no private/ folder
+  const loads = read(page).match(/<script src="[^"]*embed\.js[^"]*"><\/script>/g) || [];
+  assert.deepEqual(loads, [`<script src="https://charts.flashalpha.com/embed.js?v=${pkg.version}"></script>`]);
+});

@@ -60,6 +60,9 @@ export function createIndicators(view) {
    */
   function layerRow(k, label, bold = false) {
     const plan = view.layerPlan[k] || 'free', name = bold ? `<b>${esc(label)}</b>` : esc(label);
+    // A layer the resolution on screen does not draw (view.unfit: "daily only", "intraday only"): disabled, its pick kept.
+    const hint = view.unfit(k);
+    if (hint) return `<label class="fac-ind-unfit" title="${esc(label)}: ${esc(hint)}"><input type="checkbox" data-layer="${esc(k)}" ${view.active(k) ? 'checked' : ''} disabled> ${name} <span class="fac-ind-hint">${esc(hint)}</span></label>`;
     if (view.locked(k)) return `<a class="fac-lock" href="${esc(view.upgradeHref(k))}" ${view.ctaAttrs(k)} target="_blank" rel="noopener">🔒 ${name} <span class="plan">${esc(planName(plan))}</span></a>`;
     return `<label><input type="checkbox" data-layer="${esc(k)}" ${view.active(k) ? 'checked' : ''}> ${name}</label>`;
   }
@@ -117,7 +120,7 @@ export function createIndicators(view) {
         sw.onchange = e => toggleGroup(g, e.target.checked, e.target);
       }
       box.querySelectorAll('[data-settings]').forEach(b => { b.onclick = () => { view.closeMenus(); openSettings(g.id, b.dataset.settings); }; });
-      box.querySelectorAll('[data-about]').forEach(b => { b.onclick = () => view.guide.open(g.id); });
+      box.querySelectorAll('[data-about]').forEach(b => { b.onclick = e => view.guide.open(g.id, e); });
       box.querySelectorAll('input[data-layer]').forEach(i => { i.onchange = () => view.api.setLayers(layersFrom(box, g)); });
     });
   }

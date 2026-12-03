@@ -1,4 +1,6 @@
 import { levelsPlugin } from './plugins/levels.js';
+import { vwapPlugin } from './plugins/vwap.js';
+import { openInterestPlugin } from './plugins/open-interest.js';
 
 /** Layers every chart has: the core GEX levels. */
 const builtins = [levelsPlugin];
@@ -11,8 +13,8 @@ export function registerLayers(plugin) {
   plugins.push(plugin);
 }
 
-/** The built-in plugins, then the registered ones, in order. */
-export const activePlugins = () => builtins.concat(plugins);
+/** The built-in plugins, then the registered ones, in order; last the built-in ones for futures (VWAP, Open interest). */
+export const activePlugins = () => builtins.concat(plugins, vwapPlugin, openInterestPlugin);
 
-/** Every layer id a chart mounted now would offer. */
-export const layerIds = () => activePlugins().flatMap(p => p.layers).map(l => l[0]);
+/** Every layer id a chart mounted now would offer for a stock or an index (a future has its own: 'session_vwap', 'open_interest'). */
+export const layerIds = () => builtins.concat(plugins).flatMap(p => p.layers).map(l => l[0]);

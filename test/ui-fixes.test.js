@@ -93,6 +93,46 @@ describe('focus kept when a menu, the dialog, the guide or the alerts are drawn 
     assert.equal(el.querySelector('.fac-guide').hidden, true);
   });
 
+  it('guide: closes like a menu (a click outside it, another toolbar button or menu, Tab out); clicks in it keep it open', async () => {
+    const el = host();
+    open(el, { layers: [] });
+    await tick();
+    const guide = el.querySelector('.fac-guide'), help = el.querySelector('[data-a="guide"]');
+    const openGuide = () => { help.click(); assert.equal(guide.hidden, false); };
+    openGuide();
+    guide.querySelector('[data-gd-tab="ind"]').click();
+    guide.querySelector('[data-gd-toggle]').click();          // Turn on: the panel is drawn again under the click
+    await tick();
+    assert.equal(guide.hidden, false, 'clicks in the panel keep it open');
+    el.querySelector('.fac-canvas').click();
+    assert.equal(guide.hidden, true, 'a click on the chart closes it');
+    assert.notEqual(document.activeElement, help, 'the focus is not moved back to "?"');
+    openGuide();
+    el.querySelector('.fac-settings > button').click();
+    assert.equal(guide.hidden, true, 'another toolbar menu closes it');
+    assert.ok(el.querySelector('.fac-settings').classList.contains('open'), 'and that menu opens');
+    openGuide();
+    assert.ok(!el.querySelector('.fac-settings').classList.contains('open'), '"?" closes the open menu');
+    el.querySelector('[data-a="screenshot"]').click();
+    assert.equal(guide.hidden, true, 'another toolbar button closes it');
+    openGuide();
+    document.body.click();
+    assert.equal(guide.hidden, true, 'a click elsewhere on the page closes it');
+    openGuide();
+    help.click();
+    assert.equal(guide.hidden, true, '"?" again closes it');
+    openGuide();
+    const tab = guide.querySelector('.fac-tabs .on');
+    tab.dispatchEvent(new window.FocusEvent('focusout', { bubbles: true, relatedTarget: el.querySelector('.fac-settings > button') }));
+    assert.equal(guide.hidden, true, 'Tab out of it closes it');
+    // An indicator's ⓘ in the Indicators menu opens it at its card: the same click does not close it.
+    el.querySelector('.fac-ind-menu > button').click();
+    el.querySelector('.fac-ind-list [data-about]').click();
+    assert.equal(guide.hidden, false, 'opened from the Indicators menu');
+    await tick();
+    assert.equal(guide.hidden, false);
+  });
+
   it('alerts: Delete moves the focus to the next alert, the menu stays open, Escape closes it', async () => {
     const el = host();
     const { chart } = open(el);

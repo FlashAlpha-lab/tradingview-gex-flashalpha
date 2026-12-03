@@ -1,4 +1,4 @@
-import { fakeLW, fakeSource, host, tick } from './helpers.js';
+import { fakeLW, fakeSource, host, observers, tick, window } from './helpers.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { mount, registerLayers } from '../src/index.js';
@@ -243,6 +243,33 @@ describe('tour for a first-time reader', () => {
     await offered();
     assert.equal(document.querySelectorAll('.fac-tour-offer').length, 1);
     ca.destroy(); cb.destroy();
+  });
+
+  it('a chart the page does not show (a closed page tab) leaves the offer to a chart on screen, and makes it once it shows', async () => {
+    fresh();
+    const tab = host(); tab.style.display = 'none';
+    const hidden = document.createElement('div'); tab.appendChild(hidden);
+    const visible = host();
+    const ch = mountStored(hidden), cv = mountStored(visible);
+    await offered();
+    assert.equal(hidden.querySelector('.fac-tour-offer'), null, 'not to the chart in the closed tab');
+    assert.ok(visible.querySelector('.fac-tour-offer'), 'to the chart on screen');
+    ch.destroy(); cv.destroy();
+
+    // Only a chart in a closed tab: no offer, nothing remembered; the tab opens (its size changes): offered then.
+    fresh();
+    const tab2 = host(); tab2.hidden = true;
+    const inner = document.createElement('div'); tab2.appendChild(inner);
+    const first = observers.length;
+    const c2 = mountStored(inner);
+    await noOffer();
+    assert.equal(inner.querySelector('.fac-tour-offer'), null);
+    assert.equal(window.localStorage.getItem(TOUR_KEY), null, 'the offer is still to make');
+    tab2.hidden = false;
+    for (const ob of observers.slice(first)) ob.fn([]);
+    await offered();
+    assert.ok(inner.querySelector('.fac-tour-offer'), 'offered once the tab shows');
+    c2.destroy();
   });
 
   it('steps through the controls, turns GEX Levels on in place, and says at which step a reader left', async () => {

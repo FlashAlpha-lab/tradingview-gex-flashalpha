@@ -67,6 +67,7 @@ The TypeScript declarations ([`types/index.d.ts`](../types/index.d.ts)) describe
 | `indicators` | Optional. An indicator per layer id, over `indicator`, for example `{ heatmap: 'Strike heatmap' }`. |
 | `defaults` | Not used any more (kept so older plugins still load): an indicator's switch turns all its layers on, or all off. |
 | `plans` | Optional. The lowest plan per layer id, for example `{ heatmap: 'growth' }`. A layer without one is never locked. |
+| `resolutions` | Optional. `'intraday'` (1m to 1h) or `'daily'` (1d and up) for layers that draw on one kind of resolution only: on the other kind their menu entries are disabled, the pick kept, with "intraday only" or "daily only" beside them. The plugin still decides in `draw()` what it draws. |
 | `guide` | Optional. What each indicator shows, by indicator name: `{ 'VWAP': { summary, what, read: [lines], caveat, docs } }`, every field optional. `what`, the `read` lines (under "How to read"), `caveat` and a **Learn more ↗** link to `docs` make its ⓘ on the legend and its card in the **Chart guide** (the toolbar's **?**); `summary`, one line, is the card's text when there is no `what`. An indicator with a guide has one ⓘ, shown even when its line has no values; the `{ info }` parts its plugins add go in it under "In view" (keep them to what depends on the data in view: a scale, this session's values). Several plugins can fill one guide (a plugin joining `GEX Levels` adds its lines): the first plugin's fields win, `read` lines add up. |
 | `apiLayers(ctx)` | Optional. The API layers to request for the enabled ids, for example `['strikes']`. |
 | `attach(ctx)` | Once per chart, before the candle series exists: series added here are drawn behind the candles. Returns a handle. |
@@ -103,6 +104,8 @@ Panes a plugin adds under the price pane each get a fifth of the chart's height 
 | `candles`, `bars` | The candle series and the drawn bars (each with its chart `time`). |
 | `exposure` | The exposure rows of the last load on bar times, each with its chart `time`. |
 | `symbol`, `resolution`, `intraday()` | What the chart shows. |
+| `decimals` | The price decimals of the symbol on screen (2 unless the symbol says more, e.g. a future). |
+| `fromSessionStart` | True when the oldest loaded bar is the first of its session: the window was asked from the chart API in sessions (the 1D and 5D ranges) and no older bars were loaded since. |
 | `on(id)` | True when the layer is picked, the key's plan includes it and it is not hidden with the legend's 👁 (in `apiLayers` a hidden layer counts as on: its data keeps coming, so it shows again at once). |
 | `hidden(id)` | True when the layer is on but hidden with the legend's 👁: draw nothing for it (a pane of its own can stay, empty, for its legend line). |
 | `plan`, `lockedPlan(plan)`, `upgradeHref(what)` | The key's plan, whether a plan is above it, and the tagged upgrade link. |

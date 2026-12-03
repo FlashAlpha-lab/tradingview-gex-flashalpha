@@ -1,6 +1,7 @@
 import { COLORS, ERRORS, GATE } from '../constants.js';
 import { esc } from '../util.js';
 import { ICONS } from './layout.js';
+import { loaderHtml } from './loader.js';
 
 /**
  * The blurred picture behind the sign-up box: made-up candles, volume and three level lines (call wall, gamma flip, put
@@ -47,11 +48,14 @@ export function createEmptyState(view) {
     box.style.display = 'flex';
     view.container.dispatchEvent(new CustomEvent('flashalpha:nodata', { bubbles: true, detail: { symbol: state.symbol, error } }));
   }
-  /** A quiet "Loading SPY…" while a symbol's first window is on its way (nothing drawn yet); show() replaces it. */
+  /**
+   * The FlashAlpha loader (logo and sweeping line, components/loader.js) while a symbol's first window is on its way
+   * (nothing drawn yet); screen readers hear "Loading SPY…". show() replaces it.
+   */
   function loading() {
     box.classList.remove('fac-gate');
     box.classList.add('fac-loading');
-    box.textContent = view.state.symbol ? `Loading ${view.state.symbol}…` : 'Loading…';
+    box.innerHTML = loaderHtml(view.state.symbol ? `Loading ${view.state.symbol}…` : 'Loading…');
     box.style.display = 'flex';
   }
   return { show, loading };

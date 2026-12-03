@@ -1,5 +1,81 @@
 # Changelog
 
+## 1.6.0 — 2026-12-03
+
+- **About** (ⓘ, last in the toolbar, after Sign up or the plan's name): the chart's name, its version, the Lightweight Charts
+  version, the data source, links to the release notes, GitHub and the issue tracker.
+- **New version notice.** The chart reads the version the chart host serves (`https://charts.flashalpha.com/latest.json`,
+  at most every 12 hours per browser, kept in localStorage). When it is newer than the running version, a thin banner
+  at the top of the chart says so and links to its release notes on GitHub (once per page, on a chart on screen; × closes it until the next
+  version), a dot marks the About button, and About shows the version, its date and how to update. Option
+  `updates: false` turns the check off. `embed.js` turns it off unless `data-updates="true"`: it always loads the
+  newest build the host serves.
+- Loading uses the FlashAlpha loader (the one on flashalpha.com): the logo over a sweeping blue line while the chart
+  draws its first window; the "Loading…" pill of a drawn chart shows the line alone. The logo is built into the script
+  (no extra request); with reduced motion the line stays still. Screen readers still hear "Loading SPX…".
+- The chart guide (?) closes like the toolbar's menus: a click outside it (the chart, another toolbar button or menu,
+  the page) or Tab out of it closes it; × and Escape still do.
+- Fix: the toolbar's menus (Settings, Layout, Indicators, Alert...) open over the chart guide instead of under it (on
+  phones the guide covers the whole chart, so every menu was hidden).
+- Fix: a layout of several charts saved by 1.4.0 or older opens again. 1.5.0 ignored those saved layouts once (readers
+  who had set up 2 to 4 charts got one chart; their indicators were kept). Now the layout and the added charts' interval,
+  range and session come back, unless the page sets its own `layout`; the first chart opens with the page's options.
+- Fix: after a "server busy" answer (503) while paging older bars in, the chart waits before asking again (30 s, then
+  twice as long after each busy answer in a row, up to 4 minutes) instead of asking at every move at the left edge.
+- Fix: the first-time tour is no longer offered on a chart the page does not show (for example in a page tab that is
+  not open); a chart on screen gets it, or that chart once it shows.
+
+## 1.5.4 — 2026-12-02
+
+- Open interest: the pane's scale writes millions with three decimals (2.083M), so the ticks, the last value and the
+  crosshair no longer read the same "2.1M" on a narrow range.
+
+## 1.5.3 — 2026-12-02
+
+- **Open interest for futures.** The Indicators menu of a future has a second indicator, **Open interest** (layer ID
+  `open_interest`, off by default, no plan). On 1d and 1w it draws a line in a pane of its own under the price pane,
+  from the `openInterest` the chart API now sends on a future's daily bars (the figure CME publishes for each trade
+  date; a 1w bar has the value of its last day that has one). A day without a value is a gap, never zero. The scale
+  of the pane writes whole contracts short (2.1M), not with the symbol's price decimals. The legend of the pane
+  reads "Open interest 2,150,000" at the bar under the crosshair; at the newest days, which have no value yet (CME
+  publishes it the morning after), it shows the last published one. When no loaded bar has a value (an older chart
+  API, a product without data) the pane is empty and its legend says "no data". The pane is removed when the
+  indicator is turned off, on 1m to 1h and on a stock. No request is added.
+  - It is remembered and restored with the other layers (`storage`, `setLayers`, the `flashalpha:change` event, the
+    chart page's `layers=`), and has its colour, width and style in its options (plot `openInterest`).
+- **"daily only" and "intraday only" in the Indicators menu.** An indicator that draws on one kind of resolution only
+  has its menu entry disabled on the other kind, with the reason beside it: Open interest says "daily only" on 1m to
+  1h, VWAP says "intraday only" on 1d and 1w. The pick is kept, so the indicator is back with a resolution it draws
+  on. A plugin asks for it with `resolutions: 'intraday'` or `'daily'`. No stock indicator uses it.
+- A stock or index chart is unchanged: the same requests, menu and saved layers.
+- The chart guide of a future names Open interest.
+
+## 1.5.2 — 2026-12-02
+
+- **VWAP for futures.** The Indicators menu is back for a future, with the indicators of a future: one, **VWAP** (layer
+  ID `session_vwap`, off by default, no plan). It is the session VWAP anchored at the start of each CME trade date: the
+  running sum of each bar's `vwap` x `volume` over the running volume, started again when the bar's `tradeDate` changes
+  (or its `contract`, on a roll inside a trade date), computed in the chart from the loaded bars. One line on the price
+  scale with the symbol's price decimals, not joined from one session to the next and counted in the scale's range (it
+  stays in view with the candles), its value on the scale and in the legend ("VWAP 6,012.25", at the bar under the crosshair), its colour, width and style in its
+  options. On 1m to 1h; on 1d and 1w the legend says "VWAP: pick 1m to 1h". No request is added: `/v1/charts` is still
+  not asked for a future.
+  - The first trade date of the loaded bars has no line unless the bars start at the start of a trade date (the 1D and
+    5D ranges of the chart API do). When older bars are loaded the line is computed again from all the bars, so a date
+    that was cut gets its line.
+  - It is remembered and restored with the other layers (`storage`, `setLayers`, the `flashalpha:change` event, the chart
+    page's `layers=`). A stock or an index does not show it, draw it or ask for it; its own layers stay as picked.
+  - The chart guide and the tour of a future name VWAP.
+- A stock or index chart is unchanged. `FlashAlphaChart.layers` lists the layers of a stock chart, as before, and
+  `chart.styles` the plots of the symbol on screen: a stock's as before, a future's VWAP plot (`sessionVwap`) only.
+- Plugin context: `ctx.decimals` (the price decimals of the symbol on screen) and `ctx.fromSessionStart` (true when the
+  oldest loaded bar is the first of its session).
+
+## 1.5.1 — 2026-12-02
+
+- The chart page has two tabs over the one chart, Options and Futures; each opens the symbol last seen on its side.
+- The chart page lists the futures in the symbol search without `?preview=1`, and loads `embed.js?v=<version>` so a browser's cached copy cannot keep an older build.
+
 ## 1.5.0 — 2026-12-02
 
 - **Futures in the same chart.** A symbol whose `asset_class` is `future` (the chart API's `ES=F`, `ZN=F`, `CL=F`...) is
@@ -30,7 +106,7 @@
   changes.
 - Types: `SymbolInfo` (`asset_class`, `name`, `price_decimals`, `product_group`, `session`, `preview`).
 
-## 1.4.0 — 2026-12-01
+## 1.4.0 — 2026-12-01 (not published to npm; shipped in 1.5.0)
 
 - **Chart guide**, in three places from one short text per indicator (plugin field `guide`):
   - the **Indicators** menu: a one-line summary under each indicator's name (also on a 🔒 one), and an ⓘ that opens its

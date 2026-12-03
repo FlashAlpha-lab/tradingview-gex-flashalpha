@@ -111,6 +111,7 @@ export function createToolbar(view) {
     if (!root.isConnected) { detach(); return; }
     const path = e && typeof e.composedPath === 'function' ? e.composedPath() : [];
     closeMenus(menus.find(m => path.includes(m)));
+    if (view.guide) view.guide.outsideClick(e, path);   // the chart guide closes like a menu
   }
   /**
    * Opens a menu's panel towards the side with room, no taller than the space under it in the widget and the window. When
@@ -425,9 +426,12 @@ export function createToolbar(view) {
     buttons('range', RANGES.filter(([, d]) => d <= (MAX_DAYS[state.res] || d)), v => v === state.days, v => api.setRange(v));
     buttons('session', [['RTH', 'rth', 'Regular trading hours: 9:30 to 16:00 ET'],
       ['ETH', 'eth', 'Extended trading hours: adds pre-market and after-hours']], v => v === o.session, v => api.setSession(v));
-    // A future: one CME session (no RTH / ETH switch) and no options data (no Indicators, no plugin controls, no levels note).
+    // A future: one CME session (no RTH / ETH switch) and no options data (no plugin controls, no levels note); its
+    // Indicators menu lists the indicators of a future (view.groups: VWAP, Open interest).
     const fut = view.future();
-    for (const el of [$('[data-g="session"]'), $('.fac-ind-menu'), $('.fac-note'), ...toolbarControls]) if (el) el.classList.toggle('fac-off', fut);
+    for (const el of [$('[data-g="session"]'), $('.fac-note'), ...toolbarControls]) if (el) el.classList.toggle('fac-off', fut);
+    const indMenu = $('.fac-ind-menu');
+    if (indMenu) indMenu.classList.toggle('fac-off', !view.groups.length);
     if (view.indicators) view.indicators.render();
     if (view.guide) view.guide.render();
     renderDisplay();

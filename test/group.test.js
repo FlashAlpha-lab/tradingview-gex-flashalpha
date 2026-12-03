@@ -35,7 +35,7 @@ describe('chart group (layouts)', () => {
     assert.ok(topBar(el), 'the toolbar is in the top bar');
     assert.ok(el.querySelector('.fac-grp-foot > .fac-timebar'), 'the time bar is in the bottom bar');
     assert.deepEqual([...topBar(el).querySelectorAll('.fac-right > .fac-menu > button, .fac-right > button')].map(b => b.title),
-      ['Chart guide', 'Layout', 'Settings', 'Fullscreen', 'Take a screenshot']);
+      ['Chart guide', 'Layout', 'Settings', 'Fullscreen', 'Take a screenshot', 'About']);
     const rows = [...topBar(el).querySelectorAll('.fac-layouts .fac-lay-row')];
     assert.deepEqual(rows.map(r => r.querySelector('.fac-lay-n').textContent), ['1', '2', '3', '4']);
     assert.deepEqual(rows.map(r => r.querySelectorAll('[data-layout]').length), [1, 2, 6, 10]);
@@ -174,6 +174,35 @@ describe('chart group (layouts)', () => {
     assert.equal(e.chart.range, 1);
     assert.equal(e.chart.session, 'rth', 'a value the slot lacks leaves the option');
     for (const x of [a, b, c, d, e]) x.chart.destroy();
+  });
+
+  it('a layout of several charts saved by 1.4.0 or older (no `made`) opens once more, unless the page sets its own layout', async () => {
+    const KEY = 'tradingview-gex-flashalpha:layers:group';
+    const old = { layout: '2v', active: 1, charts: [{ res: '1d', days: 183, session: 'rth' }, { res: '1h', days: 31, session: 'eth' }, null, null] };
+    window.localStorage.setItem(KEY, JSON.stringify(old));
+    const a = open({ storage: true });
+    await tick();
+    assert.equal(a.chart.layout, '2v', "the reader's layout");
+    assert.equal(a.chart.active, 1);
+    assert.deepEqual(a.chart.charts.map(c => c.resolution), ['5m', '1h'], "the first chart: the page's options; the added one: its own");
+    assert.equal(a.chart.charts[1].session, 'eth');
+    const stored = JSON.parse(window.localStorage.getItem(KEY));
+    assert.equal(typeof stored.made, 'string', 'stored again with `made` at once');
+    assert.equal(stored.layout, '2v');
+    a.chart.destroy();
+
+    window.localStorage.setItem(KEY, JSON.stringify(old));
+    const b = open({ storage: true, layout: '1' });
+    await tick();
+    assert.equal(b.chart.layout, '1', 'a page with a layout of its own keeps it');
+    b.chart.destroy();
+
+    window.localStorage.setItem(KEY, JSON.stringify(Object.assign({}, old, { layout: '1', charts: [{ res: '1d' }] })));
+    const c = open({ storage: true });
+    await tick();
+    assert.equal(c.chart.resolution, '5m', 'one chart saved by an old version: maybe a page\'s options, not used');
+    assert.equal(JSON.parse(window.localStorage.getItem(KEY)).made, undefined, 'and not rewritten');
+    c.chart.destroy();
   });
 
   it('destroy() twice, or after a chart stopped itself, does not throw', async () => {

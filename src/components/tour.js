@@ -1,15 +1,16 @@
 import { global } from '../env.js';
-import { esc } from '../util.js';
+import { esc, rendered } from '../util.js';
 
 /**
  * The tour for a first-time reader: once the chart shows its first bars, a small card at the bottom left offers it ("Take
  * the tour" / "Not now"). The offer shows once per browser (localStorage TOUR_KEY, every chart on every page of the site),
  * once per page whatever the number of charts on it, and never with storage off (it could not stay "once"), on a chart of a
- * group that is not on screen, without the toolbar or the indicators (controls, exposure false) or with options.guide false.
+ * group that is not on screen, on a chart the page does not show (display: none on it or around it, e.g. in a page tab
+ * that is not open: the chart offers it once it shows, see drawn), without the toolbar or the indicators (controls, exposure false) or with options.guide false.
  * The tour: up to five steps, each pointing at the control it is about (ringed), in a box beside it: symbol and interval,
  * Indicators (with "Turn on GEX Levels" in place), the legend and its ⓘ, Alert, the "?" chart guide. Back / Next / Done,
- * × or Escape leaves it. The chart stays usable under it. On a future (no options data) the Indicators step is skipped
- * (its button is not shown) and the other texts name no indicator or level.
+ * × or Escape leaves it. The chart stays usable under it. On a future (no options data) the Indicators step names VWAP
+ * and turns nothing on, and the other texts name no level.
  * Measured with `flashalpha:guide` events (view.track): tour_offer, tour_offer_dismiss { how }, tour_start, tour_step
  * { step, id, steps }, tour_exit { step, id, steps, how } (where readers leave), tour_done { steps }, turn_on { from: 'tour' }.
  */
@@ -41,13 +42,13 @@ export function createTour(view) {
     try { s.setItem(TOUR_KEY, JSON.stringify({ offered: new Date().toISOString() })); return s.getItem(TOUR_KEY) != null; } catch (e) { return false; }
   }
 
-  /** The chart drew bars: the offer, after a moment, to a first-time reader. */
+  /** The chart drew bars, or its size changed (e.g. its page tab opened): the offer, after a moment, to a first-time reader. */
   function drawn() {
     if (!usable || offeredOnPage || timer || offerEl || pop || !fresh()) return;
     timer = setTimeout(() => { timer = null; offer(); }, tourTiming.delay);
   }
   function offer() {
-    if (offeredOnPage || pop || !root.isConnected || view.hidden() || (view.guide && view.guide.isOpen) || !fresh() || !markOffered()) return;
+    if (offeredOnPage || pop || !root.isConnected || view.hidden() || !rendered(root) || (view.guide && view.guide.isOpen) || !fresh() || !markOffered()) return;
     const body = $('.fac-body');
     if (!body) return;
     offeredOnPage = true;
@@ -81,7 +82,8 @@ export function createTour(view) {
         : 'Pick the bar size: 1 minute to 1 week.' },
     { id: 'indicators', el: () => $('.fac-ind-menu > button'), title: 'Indicators', action: true,
       text: 'ƒx Indicators turns on what the chart draws from options data. Start with GEX Levels: the call wall, the put wall '
-        + 'and the gamma flip.' },
+        + 'and the gamma flip.',
+      future: 'ƒx Indicators has VWAP: the average price of the session, weighted by volume.' },
     { id: 'legend', el: () => $('.fac-legend'), title: 'Legend',
       text: 'The values at the bar under your cursor, one line per indicator. Hover or tap ⓘ next to a name for what it shows.',
       future: 'The values at the bar under your cursor.' },

@@ -19,6 +19,8 @@ import { createScreenshot } from './components/screenshot.js';
 import { createIndicators } from './components/indicators.js';
 import { addGuides, createGuide } from './components/guide.js';
 import { createTour } from './components/tour.js';
+import { createAbout } from './updates.js';
+import { barHtml } from './components/loader.js';
 import { CORE_INDICATOR, levelsPlugin } from './plugins/levels.js';
 import { bucketOf, createLive, foldBars, foldLevels, liveUrl, percentile } from './live.js';
 import { createAlerts, levelOf, memoryKey } from './alerts.js';
@@ -32,13 +34,14 @@ import { createAlerts, levelOf, memoryKey } from './alerts.js';
  * legend (Style tab, "Values in status line"), and `hidden`: turned off with the legend's 👁, its line kept to show it
  * again. `homes` maps each plugin to its own indicator (`indicator`, else the one of its first layer): where its controls
  * go unless it names another. `guide`: what the indicator shows, from its plugins' `guide` (components/guide.js).
+ * `prefix`: of the indicators' ids (the indicators of a future are a list of their own, see mountChart).
  */
-function buildIndicators(plugins) {
+function buildIndicators(plugins, prefix = 'ind') {
   const groups = [];
   const groupOf = name => {
     let g = groups.find(x => x.name === name);
     if (!g) {
-      g = { id: 'ind' + groups.length, name, layers: [], plots: [], plugins: [], statusOff: new Set(), hidden: false,
+      g = { id: prefix + groups.length, name, layers: [], plots: [], plugins: [], statusOff: new Set(), hidden: false,
         inputs: typeof document !== 'undefined' ? document.createElement('div') : null };
       groups.push(g);
     }
@@ -87,8 +90,13 @@ export function mountChart(container, options, hooks = {}) {
     controls: true, symbolButtons: true, exposure: true, source: null, baseUrl: '', apiKey: null, refresh: 60, background: null,
     brand: null, theme: 'dark', upgradeUrl: UPGRADE_URL, signupUrl: SIGNUP_URL, account: true, debug: false, note: NOTE,
     styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true, guide: true, preview: false,
+    updates: true,
   }, options || {});
-  const { groups, homes } = buildIndicators(plugins);
+  // The indicators of a stock or an index, and those of a future (plugins with `futures: true`: VWAP, Open interest), each a
+  // list of its own: the Indicators menu, the legend and the guide show the list of the symbol on screen (view.groups).
+  const stockInd = buildIndicators(plugins.filter(p => !p.futures)), futureInd = buildIndicators(plugins.filter(p => p.futures), 'fut');
+  const groups = stockInd.groups.concat(futureInd.groups), homes = new Map([...stockInd.homes, ...futureInd.homes]);
+  const futureLayers = new Set(futureInd.groups.flatMap(g => g.layers.map(([k]) => k)));
   const plotDefs = new Map(groups.flatMap(g => g.plots.map(p => [p.id, p])));
   const defaultStyle = id => {
     const p = plotDefs.get(id) || {};
@@ -155,8 +163,18 @@ export function mountChart(container, options, hooks = {}) {
     return mine != null && planRank(mine) < planRank(plan);
   };
   const locked = layer => lockedPlan(layerPlan[layer] || 'free');
-  /** A layer is on when it is picked and the plan includes it. Never for a future: the picks are kept for the next stock. */
-  const active = layer => !future() && state.layers.has(layer) && !locked(layer);
+  /**
+   * A layer is on when it is picked and the plan includes it. A layer of a future (VWAP) only for a future, any other
+   * layer never for a future: the picks of one side are kept for the next symbol of that side.
+   */
+  const active = layer => future() === futureLayers.has(layer) && state.layers.has(layer) && !locked(layer);
+  /**
+   * The layers of a plugin that draws on one kind of resolution only (plugin.resolutions: 'intraday' = 1m to 1h, 'daily' =
+   * 1d and up). On the other kind such a layer's menu entry is disabled, its pick kept, with this hint beside it:
+   * "intraday only", "daily only"; '' for a layer the resolution on screen draws.
+   */
+  const layerRes = new Map(plugins.flatMap(p => (p.resolutions ? p.layers.map(([k]) => [k, p.resolutions]) : [])));
+  const unfit = layer => (layerRes.has(layer) && (layerRes.get(layer) === 'intraday') !== intraday() ? layerRes.get(layer) + ' only' : '');
   /** A layer of an indicator hidden with the legend's 👁: still on and loaded (so it shows again at once), not drawn. */
   const hiddenLayer = layer => active(layer) && groups.some(g => g.hidden && g.layers.some(([k]) => k === layer));
   /** True while the plugins name the API layers they need: a hidden layer's data keeps coming. */
@@ -190,7 +208,9 @@ export function mountChart(container, options, hooks = {}) {
   const track = (action, extra) => container.dispatchEvent(new CustomEvent('flashalpha:guide', { bubbles: true,
     detail: Object.assign({ action, symbol: state.symbol }, extra) }));
   /** What the components share. */
-  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, on, active, intraday, track, future, decimals,
+  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, unfit, on, active, intraday, track, future, decimals,
+    /** The lightweight-charts version the chart runs on (the About menu), null when it does not say. */
+    lwVersion: typeof LW.version === 'function' ? LW.version() : null,
     frame: () => (hooks.frame && hooks.frame()) || root,
     /** True for a chart of a group that is not on screen (one chart at a time on narrow screens). */
     hidden: () => !!(hooks.hidden && hooks.hidden()),
@@ -204,7 +224,9 @@ export function mountChart(container, options, hooks = {}) {
       global.open(href, '_blank', 'noopener');
     },
     call, api: null, applySetting: null, screenshot: null, closeMenus: () => {},
-    groups, styles, defaultStyle, corePlugin: levelsPlugin,
+    /** The indicators of the symbol on screen: a future's own, else those of a stock or an index. */
+    get groups() { return future() ? futureInd.groups : stockInd.groups; },
+    styles, defaultStyle, corePlugin: levelsPlugin,
     /** An indicator is on when one of its layers is on (drawn, or hidden with the legend's 👁). */
     groupOn: g => g.layers.some(([k]) => active(k)),
     /** An indicator's switch: all its layers on (those the key's plan includes) or all off. */
@@ -231,11 +253,12 @@ export function mountChart(container, options, hooks = {}) {
       }
       return out;
     },
-    indicators: null, guide: null, tour: null };
+    indicators: null, guide: null, tour: null, about: null };
   const toolbar = createToolbar(view);
   view.indicators = createIndicators(view);
   view.guide = createGuide(view);
   view.tour = createTour(view);
+  view.about = createAbout(view);
 
   const chart = LW.createChart($('.fac-canvas'), {
     autoSize: true,
@@ -328,6 +351,13 @@ export function mountChart(container, options, hooks = {}) {
     get exposure() { return data.exposure; },
     get symbol() { return state.symbol; },
     get resolution() { return state.res; },
+    /** Decimals of a price of the symbol on screen (2 unless the symbol says more). */
+    get decimals() { return decimals(); },
+    /**
+     * True when the oldest loaded bar is the first of its session: the window was asked from the chart API in sessions
+     * (window_: it then starts at the start of a session) and no older bars were paged in since.
+     */
+    get fromSessionStart() { return raw.whole; },
     get query() { return Object.assign({}, query); },
     setQuery(x) { Object.assign(query, x); return started ? load() : Promise.resolve(); },
     addControl: toolbar.addControl,
@@ -467,6 +497,9 @@ export function mountChart(container, options, hooks = {}) {
     const tiny = root.clientWidth < TINY;
     if (tiny !== state.tiny) { state.tiny = tiny; applyTitles(); }
     sizePanes();
+    // A chart the page did not show (a page tab that was not open) shows now: it may make the tour offer it left to others.
+    if (data.bars.length) view.tour.drawn();
+    view.about.banner();
   });
   resizeObserver.observe(root);
 
@@ -515,9 +548,10 @@ export function mountChart(container, options, hooks = {}) {
    * Like TradingView, dragging the chart towards its left edge loads the window before the first bar, and towards its
    * right edge (when the newest bar is old) the bars after the last one; a refresh loads that tail too.
    */
-  const raw = { bars: [], charts: {}, layers: [], q: [] };
+  const raw = { bars: [], charts: {}, layers: [], q: [], whole: false };
   /** armed: the reader touched the chart (the first fit, which starts at bar 0, must not page in older bars by itself). */
-  const lazy = { armed: false, older: false, newer: false, noOlder: false, newerAt: 0 };
+  // olderAt / olderWait: after a busy answer (503) older bars are not asked again before olderAt (the wait doubles, see loadOlder).
+  const lazy = { armed: false, older: false, newer: false, noOlder: false, newerAt: 0, olderAt: 0, olderWait: 0 };
   const EDGE = 10;                          // bars from an edge of the data that start loading the next window
   let pending = 0;
 
@@ -597,18 +631,18 @@ export function mountChart(container, options, hooks = {}) {
     if (!state.answered) { state.answered = true; toolbar.renderAccount(); }
     noteKeyError(r); noteKeyError(c);
     if (keepView && (r.error || !Array.isArray(r.bars))) { status(`refresh failed: ${r.error || 'no bars'}`); return; }   // keep what is drawn
-    Object.assign(lazy, { armed: false, noOlder: false, newerAt: Date.now() });
+    Object.assign(lazy, { armed: false, noOlder: false, newerAt: Date.now(), olderAt: 0, olderWait: 0 });
     if (r.error || !Array.isArray(r.bars)) {
       status(`${r.error || 'no bars'}${r.message ? ': ' + r.message : ''}`);
       emptyState.show(r.error || 'no bars');
-      Object.assign(raw, { bars: [], charts: {}, layers, q });
+      Object.assign(raw, { bars: [], charts: {}, layers, q, whole: false });
       data.bars = []; data.byTime = new Map(); data.exposure = []; data.gexByTime = new Map();
       volume.setData([]); display.clear();
       call('clear');
       legend.render(null, null);
       return;
     }
-    Object.assign(raw, { bars: r.bars.filter(b => b.open != null), charts: c || {}, layers, q });
+    Object.assign(raw, { bars: r.bars.filter(b => b.open != null), charts: c || {}, layers, q, whole: !o.source && !!sessions });
     updatePlan(c);
     noteMeta(r);
     applyDecimals();
@@ -620,10 +654,12 @@ export function mountChart(container, options, hooks = {}) {
   /**
    * The window before the first bar (as long as the picked range, up to MAX_DAYS), merged at the left; the view stays on the
    * same bars. A weekend or a holiday answers no bars: up to four windows back, each twice as long. Stops at the symbol's
-   * first_bar (from symbols()), on an error (not on a busy API, questdb_unavailable: asked again), or after four empty windows.
+   * first_bar (from symbols()), on an error, or after four empty windows. A busy API (questdb_unavailable) is asked again at
+   * a drag to the edge, but not before a pause: 30 s, then twice as long after each busy answer in a row, up to 4 minutes
+   * (the API asks clients not to retry in a loop; an answer is shared for 30 s).
    */
   async function loadOlder() {
-    if (lazy.older || lazy.noOlder || pending || !raw.bars.length) return;
+    if (lazy.older || lazy.noOlder || pending || !raw.bars.length || Date.now() < lazy.olderAt) return;
     lazy.older = true; pending++;             // a layer turned on meanwhile reloads the window: this one would lack it
     const ticket = state.loading, t0 = performance.now();
     try {
@@ -638,14 +674,18 @@ export function mountChart(container, options, hooks = {}) {
         const [r, c] = await fetchWindow(from, to, raw.q);
         if (ticket !== state.loading || destroyed) return;
         if (r.error || !Array.isArray(r.bars)) {
-          // A busy API (503, a normal answer for a future under load) is asked again at the next drag to the edge.
-          lazy.noOlder = r.error !== 'questdb_unavailable';
+          // A busy API (503, a normal answer for a future under load) is asked again at a drag to the edge after the pause.
+          const busy = r.error === 'questdb_unavailable';
+          lazy.noOlder = !busy;
+          if (busy) { lazy.olderWait = Math.min(lazy.olderWait ? lazy.olderWait * 2 : 30e3, 240e3); lazy.olderAt = Date.now() + lazy.olderWait; }
           status(`older bars: ${r.error || 'no bars'}`);
           return;
         }
         const bars = r.bars.filter(b => b.open != null && ms(b.ts) < first);
+        lazy.olderWait = 0;                   // an answer: the next busy one waits 30 s again
         if (bars.length) {
           raw.bars = mergeByTs(bars, raw.bars);
+          raw.whole = false;                  // this window starts at a time, not at the start of a session
           raw.charts = mergeCharts(raw.charts, c, false);
           draw('prepend');
           status(`${data.bars.length} bars · +${bars.length} older · ${Math.round(performance.now() - t0)} ms`);
@@ -714,7 +754,7 @@ export function mountChart(container, options, hooks = {}) {
 
   /** "Loading…" over the price pane while a layer turned on or off waits for the API (after 0.2 s: no flash when quick). */
   const busyEl = global.document ? global.document.createElement('div') : null;
-  if (busyEl) { busyEl.className = 'fac-busy'; busyEl.textContent = 'Loading…'; const body = $('.fac-body'); if (body) body.appendChild(busyEl); }
+  if (busyEl) { busyEl.className = 'fac-busy'; busyEl.innerHTML = barHtml('Loading…'); const body = $('.fac-body'); if (body) body.appendChild(busyEl); }
   let busyCount = 0;
   function whileBusy(p) {
     const set = d => { busyCount += d; if (busyEl) busyEl.classList.toggle('on', busyCount > 0); };
@@ -1074,8 +1114,11 @@ export function mountChart(container, options, hooks = {}) {
     /** The key's plan from the last answer ('free', 'basic', ...), or null before it / without auth. */
     get plan() { return state.plan; },
     get layers() { return [...state.layers]; },
-    /** Every plot's style by plot id (a copy): { color, lineWidth, lineStyle, visible, priceLine, axisLabel }. */
-    get styles() { return JSON.parse(JSON.stringify(styles)); },
+    /**
+     * Every plot's style by plot id (a copy): { color, lineWidth, lineStyle, visible, priceLine, axisLabel }. The plots of
+     * the symbol on screen (a future: its VWAP only).
+     */
+    get styles() { return JSON.parse(JSON.stringify(Object.fromEntries(view.groups.flatMap(g => g.plots.map(p => [p.id, styles[p.id]]))))); },
     /** Changes a plot's style, as the indicator Settings do, e.g. setStyle('callWall', { color: '#00ff00', lineWidth: 2 }). */
     setStyle(id, style) { view.setStyle(id, style || {}); },
     /** Copies of the alerts (every symbol): { id, symbol, target, condition, value, trigger, status, created, firedAt, firedPrice }. */

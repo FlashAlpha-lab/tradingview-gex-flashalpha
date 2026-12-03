@@ -24,6 +24,11 @@ export interface Bar {
     close: number | null;
     volume?: number | null;
     /**
+     * A daily bar of a future: the open interest CME published for its trade date (a 1w or 1M bar: of its last day that
+     * has one). Absent or `null`: none yet (the running trade date), drawn as a gap by the Open interest indicator.
+     */
+    openInterest?: number | null;
+    /**
      * Where the bar comes from; `spot` marks candles built from exposure rows, `quotes` a bar built from quote mids (drawn
      * muted, without volume, unless the symbol's `asset_class` is `index`).
      */
@@ -185,6 +190,13 @@ export interface MountOptions {
      * legend's ⓘ stays). Default `true`.
      */
     guide?: boolean;
+    /**
+     * Checks https://charts.flashalpha.com/latest.json (the version the chart host serves) for a version newer than this
+     * one, at most every 12 hours per browser: a banner at the top of the chart links to its release notes on GitHub, and
+     * the ⓘ About menu says how to update. `false` makes no request (About then shows the version only). Default `true`
+     * (embed.js: `false` unless data-updates="true").
+     */
+    updates?: boolean;
     /**
      * `true` asks the chart API for the symbols in preview too (`/v1/symbols?preview=1`): the futures (`ES=F`), listed
      * in the "Futures" tab of the symbol search. Default `false`: the public list. Not used with your own `source`.
@@ -472,6 +484,10 @@ export interface PluginContext {
     readonly exposure: ChartExposureRow[];
     readonly symbol: string | null;
     readonly resolution: Resolution;
+    /** The price decimals of the symbol on screen (2 unless the symbol says more). */
+    readonly decimals: number;
+    /** True when the oldest loaded bar is the first of its session (a window asked from the chart API in sessions, no older bars loaded since). */
+    readonly fromSessionStart: boolean;
     readonly query: Record<string, unknown>;
     /** Merged into the `charts()` request, then reloads; called from `attach` it only sets the first request. */
     setQuery(params: Record<string, unknown>): Promise<void>;
@@ -559,6 +575,11 @@ export interface LayerPlugin {
     /** The lowest plan per layer id; a layer without one is never locked. */
     plans?: Record<string, Plan>;
     /**
+     * For layers that draw on one kind of resolution only: `'intraday'` (1m to 1h) or `'daily'` (1d and up). On the other
+     * kind their menu entries are disabled, the pick kept, with "intraday only" or "daily only" beside them.
+     */
+    resolutions?: 'intraday' | 'daily';
+    /**
      * What an indicator shows, per indicator name: its ⓘ in the legend, its card in the
      * Chart guide. Several plugins can fill one indicator's guide: the first one's fields win, `read` lines add up.
      */
@@ -593,7 +614,7 @@ declare const FlashAlphaChart: {
     registerLayers: typeof registerLayers;
     setLicenseKey: typeof setLicenseKey;
     plans: Plan[];
-    /** Every layer id a chart mounted now would offer. */
+    /** Every layer id a chart mounted now would offer for a stock or an index (a future has `session_vwap` and `open_interest`). */
     readonly layers: string[];
     version: string;
 };

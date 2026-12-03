@@ -53,7 +53,9 @@ export function tipHtml(gd, live = []) {
 /**
  * The guide panel: docked over the right of the chart's body (full width on phones), the chart still usable beside it.
  * Opened by the toolbar's "?" (open()) or by an indicator's ⓘ in the Indicators menu (open(indicator id): its card).
- * Escape or × closes it. Drawn again on every open, so the indicators' state (on, locked) is the current one.
+ * Escape or × closes it, and, like the toolbar's menus, a click outside it (on the chart, another toolbar button or menu,
+ * anywhere on the page) or the focus leaving it (Tab). Drawn again on every open, so the indicators' state (on, locked) is
+ * the current one.
  */
 export function createGuide(view) {
   const { $, o, root } = view;
@@ -67,18 +69,19 @@ export function createGuide(view) {
     const g = card && view.groups.find(x => x.id === card.dataset.gdInd);
     view.track('learn_more', { indicator: tip ? tip.dataset.about || null : g ? g.name : null, from: tip ? 'legend' : 'guide', href: a.href });
   });
-  if (!panel) return { open() {}, close() {}, render() {}, get isOpen() { return false; } };
+  if (!panel) return { open() {}, close() {}, render() {}, outsideClick() {}, get isOpen() { return false; } };
   let tab = 'start', focus = null;
 
   const planName = p => PLAN_NAMES[p] || p;
-  /** The indicators are part of the help: not for a future (price and volume only, no options data). */
-  const withIndicators = () => !!o.exposure && !view.future();
+  /** The indicators are part of the help: those of the symbol on screen (a future has VWAP and Open interest, no options data). */
+  const withIndicators = () => !!o.exposure && view.groups.length > 0;
   /** Quick start: five steps, those the chart's options leave out skipped. */
   function startTab() {
     const ind = withIndicators();
     const steps = [
       [o.symbolButtons ? 'Pick a symbol and an interval' : 'Pick an interval', 'At the top left of the toolbar.'],
-      ind && ['Turn on an indicator', 'ƒx Indicators. Start with GEX Levels: the call wall, the put wall and the gamma flip.'],
+      ind && ['Turn on an indicator', view.future() ? 'ƒx Indicators: VWAP, the average price of the session weighted by volume. On daily charts: Open interest.'
+        : 'ƒx Indicators. Start with GEX Levels: the call wall, the put wall and the gamma flip.'],
       ['Read the legend', 'Top left: the values at the bar under your cursor.' + (view.future() ? '' : ' Hover or tap ⓘ next to an indicator\'s name for what it shows.')],
       ['Move around', 'Drag to scroll, wheel or pinch to zoom. The buttons under the chart pick a range.'],
       o.alerts !== false && ['Set an alert', view.future() ? 'Alert: get told when the price crosses a price you set, while the chart is open.'
@@ -115,7 +118,8 @@ export function createGuide(view) {
       o.symbolButtons && ['Symbol', 'Search and switch the symbol.'],
       ['Interval', '1 minute to 1 week per bar.'],
       ['Chart type', 'Candles, bars, line, area, Heikin Ashi…'],
-      withIndicators() && ['ƒx Indicators', 'Turn indicators on or off. ⚙ sets an indicator\'s inputs and style; 🔒 needs a higher plan.'],
+      withIndicators() && ['ƒx Indicators', fut ? 'Turn VWAP or Open interest on or off. ⚙ sets its style.'
+        : 'Turn indicators on or off. ⚙ sets an indicator\'s inputs and style; 🔒 needs a higher plan.'],
       o.alerts !== false && ['Alert', fut ? 'A notice when the price crosses a price you set.' : 'A notice when the price crosses a level or a price you set.'],
       o.layoutMenu && ['Layout', 'One to four charts side by side.'],
       ['Settings', 'Theme, price scale, crosshair, what the legend shows.'],
@@ -166,9 +170,28 @@ export function createGuide(view) {
     }
   });
   panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+  // Tab (or a click) moved the focus out of it, to something other than its "?" button.
+  panel.addEventListener('focusout', e => {
+    const to = e.relatedTarget;
+    if (!panel.hidden && to && !panel.contains(to) && to !== btn) close(false);
+  });
+  /** The click that opened the panel (an indicator's ⓘ in the Indicators menu): it does not close it on its way up. */
+  let openedBy = null;
+  /**
+   * A click on the page (the toolbar's document listener passes them all, with the click's path: a click in the panel can
+   * draw it again before the click gets there): one outside the panel and its "?" button closes it.
+   */
+  function outsideClick(e, path) {
+    if (panel.hidden || e === openedBy) return;
+    if (!path.includes(panel) && !(btn && path.includes(btn))) close(false);
+  }
 
-  /** Opens the panel: from the toolbar's "?" (no id), or at indicator `id`'s card from its ⓘ in the Indicators menu. */
-  function open(id) {
+  /**
+   * Opens the panel: from the toolbar's "?" (no id), or at indicator `id`'s card from its ⓘ in the Indicators menu.
+   * `event`: the click that opened it.
+   */
+  function open(id, event) {
+    openedBy = event || null;
     view.closeMenus();
     const g = id && view.groups.find(x => x.id === id);
     view.track('guide_open', g ? { from: 'menu', indicator: g.name } : { from: 'toolbar' });
@@ -180,11 +203,12 @@ export function createGuide(view) {
     const first = panel.querySelector('.fac-tabs .on') || panel.querySelector('[data-gd-x]');
     if (first) first.focus();
   }
-  function close() {
+  /** refocus: the focus back on the "?" (× or Escape); not after a click or Tab elsewhere, which put it where it is. */
+  function close(refocus = true) {
     if (panel.hidden) return;
     panel.hidden = true;
     root.classList.remove('fac-gd-open');
-    if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); }
+    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (refocus) btn.focus(); }
   }
   if (btn) btn.onclick = () => (panel.hidden ? open() : close());
 
@@ -193,5 +217,6 @@ export function createGuide(view) {
     /** Drawn again while open (the plan or the layers changed). */
     render,
     get isOpen() { return !panel.hidden; },
+    outsideClick,
   };
 }

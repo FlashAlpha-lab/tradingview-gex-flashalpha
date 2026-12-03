@@ -44,6 +44,8 @@ const shared = {
   define: {
     __FAC_CSS__: JSON.stringify(css),
     __FAC_VERSION__: JSON.stringify(pkg.version),
+    // The logo of the loader (src/components/loader.js), carried by the script: the chart runs on other sites.
+    __FAC_LOGO__: JSON.stringify('data:image/png;base64,' + readFileSync(join(root, 'assets/flashalpha-logo.png')).toString('base64')),
   },
 };
 const entry = join(root, 'src/index.js');

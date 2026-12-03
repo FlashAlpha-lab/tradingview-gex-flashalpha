@@ -249,7 +249,18 @@ is taken in this body). They are camelCase like the bar fields here. A stock bod
   stored; `high` or `low` is widened to hold it), or `last` (the last trade: the running trade date, and a date with no
   settlement stored). `volume` is the sum of the minutes; `vwap`, `buyVolume` and `sellVolume` are null. After 18:00 ET
   the running bar is tomorrow's date, so its `ts` is ahead of the clock until 00:00 UTC.
-- 1w and 1M are folded from those days (weeks start on Monday) and have no `contract`, `tradeDate` or `closeKind`.
+- A 1d bar whose trade date is over and has a settlement row also carries that row (2026-12-02): `settlement` (the
+  price, the same as `close`), `settlementFinal` (true once CME's final settlement is stored, false while it is the
+  preliminary one), `openInterest` and `clearedVolume` (CME's figures for the trade date, whole contracts). A field
+  with no value is left out of the bar, never sent as null or 0: CME publishes the final settlement in the evening and
+  the open interest the morning after, so the newest closed day usually has `settlement` and no `openInterest` yet. The
+  running trade date has none of the four, also when its settlement row is already stored (the same rule as
+  `closeKind`), and so has the 1d bar of `/latest`. A delayed reader gets them for the trade dates that were over at
+  its cutoff. A settlement row has no publish time, so for such a date it gets the row as it is stored now: a value
+  CME published inside the delay (the final settlement, the open interest) can show up to the delay early.
+- 1w and 1M are folded from those days (weeks start on Monday) and have no `contract`, `tradeDate`, `closeKind`,
+  `settlement`, `settlementFinal` or `clearedVolume`. They carry `openInterest`: open interest is a level, not a sum,
+  so it is the value of the last day of the period that has one (left out when no day has one).
 - **Window caps** (2026-12-02). Every bar of a future is built from its minutes when it is read, so a window is at most:
   1m 3 days, 5m 10 days, 15m 31 days, 1h 62 days, 1d, 1w and 1M 62 days (1w and 1M start at the week or month the cut
   falls in, so that period is whole: about 9 weeks, 3 months). A longer window is cut to its newest part with status
@@ -268,12 +279,13 @@ is taken in this body). They are camelCase like the bar fields here. A stock bod
 { "symbol": "ES=F", "resolution": "1d", "session": "cme", "adjust": "none", "from": "…", "to": "…", "count": 1,
   "bars": [{ "ts": "2026-12-01T00:00:00Z", "closed": true, "open": 6001, "high": 6012.5, "low": 5999, "close": 6012.5,
              "volume": 700000, "vwap": null, "buyVolume": null, "sellVolume": null, "tradeCount": 900, "source": "trades",
-             "contract": "ESH7", "tradeDate": "2026-12-01", "closeKind": "settlement_preliminary" }],
+             "contract": "ESH7", "tradeDate": "2026-12-01", "closeKind": "settlement_preliminary",
+             "settlement": 6012.5, "settlementFinal": false }],
   "assetClass": "future", "priceDecimals": 2, "name": "E-mini S&P 500",
   "sessionHours": { "timezone": "America/New_York", "hours": [["18:00", "17:00"]] } }
 ```
 
-A stock or index bar never has `contract`, `tradeDate` or `closeKind`.
+A stock or index bar never has `contract`, `tradeDate`, `closeKind` or one of the four settlement fields.
 
 **`GET /v1/charts/{symbol}`**: a future has bars only. Every layer asked answers `"status": "missing"` with `count` 0 and
 an empty list (`expiries`: null), as a stock with no rows does; `gated` and `unsupported_resolution` are answered as for a
@@ -281,6 +293,8 @@ stock.
 
 **`/v1/live`**: no live bars for a future yet. A `sub` for a released future is accepted and stays silent; poll
 `/v1/bars/{symbol}/latest`. The widget (1.5.0) opens no live connection for a future and does not ask `/v1/charts`.
+Its VWAP for a future (1.5.2) is computed in the browser from the bars' `vwap`, `volume`, `tradeDate` and `contract`.
+Its Open interest pane (1.5.3, on 1d and 1w) draws the `openInterest` of the daily bars.
 
 ## Errors and limits
 

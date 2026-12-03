@@ -52,7 +52,7 @@ const options = list => list.map(([v, l]) => `<option value="${v}">${l}</option>
 
 /**
  * The chart's markup, laid out like a TradingView chart: the top toolbar (symbol search, interval, chart type, Indicators and
- * Alert on the left; Chart guide (?), Settings, Fullscreen, screenshot, Live / delayed and Sign up / the plan on the right), the chart body with
+ * Alert on the left; Chart guide (?), Settings, Fullscreen, screenshot, Live / delayed, Sign up / the plan and About (ⓘ, last) on the right), the chart body with
  * the legend, the empty-state cover, the Upgrade box and the alert toasts, the time bar (ranges; session, ET clock and the price scale's % log
  * auto on the right); the top and the time bar follow
  * options.controls. The indicator Settings dialog covers the chart when open. Then the credit line (options.brand).
@@ -95,6 +95,7 @@ export function createLayout(o) {
           <button type="button" class="fac-icon" data-a="screenshot" title="Take a screenshot" aria-label="Take a screenshot">${ICONS.camera}</button>
           <span class="fac-feed" hidden></span>
           ${o.account ? '<a class="fac-account" target="_blank" rel="noopener" hidden></a>' : ''}
+          <div class="fac-menu fac-about"><button type="button" class="fac-icon" aria-haspopup="true" aria-expanded="false" title="About" aria-label="About this chart">${ICONS.info}</button><div class="fac-panel"></div></div>
         </div></div>` : ''}
       <div class="fac-body"><div class="fac-canvas"></div><div class="fac-legend"></div><div class="fac-pane-lgs"></div><div class="fac-empty"></div>
         <div class="fac-upsell" hidden></div>${o.controls && o.guide !== false ? '<div class="fac-guide" role="region" aria-label="Chart guide" hidden></div>' : ''}${o.alerts !== false ? '<div class="fac-al-toasts" aria-live="polite"></div>' : ''}${brandLink(o)}</div>

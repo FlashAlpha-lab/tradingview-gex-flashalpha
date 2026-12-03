@@ -404,11 +404,32 @@ How far back the indicators go (all 57 symbols unless named):
 When symbols or history are added, this section is updated in the next release.
 
 **Futures (preview).** The chart also draws CME futures as continuous front contracts named `ROOT=F` (`ES=F`, `NQ=F`,
-`ZN=F`, `CL=F`, `GC=F`...): price and volume only, with each product's own price decimals and one CME session (no RTH /
+`ZN=F`, `CL=F`, `GC=F`...): price and volume, with each product's own price decimals and one CME session (no RTH /
 ETH switch, no options indicators, no live lane). They are in preview: readable by symbol (`symbol: 'ES=F'`), and
 listed in `/v1/symbols` and in the symbol search only with the `preview` option. The symbol search then has two tabs,
 **Stocks** and **Futures**: the same chart draws both. The Futures tab lists the futures by product group; the search
 box lists the open tab's matches first, then the other tab's matches under its name.
+
+**VWAP for futures.** The Indicators menu of a future has one indicator, **VWAP** (layer ID `session_vwap`, off by
+default, no plan needed): the session's volume-weighted average price, anchored at the start of each CME trade date
+(18:00 ET the evening before for most products). The chart computes it from the loaded bars: the running sum of each
+bar's `vwap` x `volume` over the running volume, started again when the bar's `tradeDate` changes (or its `contract`, on
+a roll inside a trade date). A bar without volume adds nothing. It is one line on the price scale, not joined from one
+session to the next, with its value on the scale and in the legend, on 1m to 1h (on 1d and
+1w the legend says "VWAP: pick 1m to 1h"). The first trade date of the loaded bars has no line unless the bars start
+at the start of a trade date: the 1D and 5D ranges do, a longer range (1M and up) and bars loaded by dragging left
+usually start in the middle of a session, where the anchor would be wrong. Drag further left and the line of that date
+appears once its start is loaded. A stock or an index has no VWAP entry.
+
+**Open interest for futures.** The second indicator of a future is **Open interest** (layer ID `open_interest`, off by
+default, no plan needed): a line in a pane of its own under the price pane, from the `openInterest` of the daily bars
+(the figure CME publishes for each trade date; a 1w bar has the value of its last day that has one). It draws on 1d
+and 1w. On 1m to 1h its menu entry is disabled and says "daily only", as the VWAP entry says "intraday only" on 1d and
+1w; the pick is kept, so the pane comes back with the daily chart. A day without a value is a gap, never zero: CME
+publishes the open interest the morning after, so the newest day has none and the legend of the pane shows the last
+published value there ("Open interest 2,150,000"; at any other bar the value of that bar). The scale of the pane
+writes it short (2.1M). When no loaded bar has a value the pane is empty and its legend says "no data". No request
+is added. A stock or an index has no Open interest entry and no pane.
 
 To check a symbol before you mount the chart:
 
@@ -472,6 +493,8 @@ adds charts after it loads, for example in a single-page app, call `FlashAlphaEm
 | `em` | Expected move |
 | `events` | Level events |
 | `hedgeflow` | 0DTE hedging flow |
+| `session_vwap` | VWAP (a future only, see [Which symbols are covered?](#which-symbols-are-covered)) |
+| `open_interest` | Open interest (a future only, daily charts) |
 
 | Attribute | Default | Description |
 |---|---|---|
@@ -487,6 +510,7 @@ adds charts after it loads, for example in a single-page app, call `FlashAlphaEm
 | `data-background` | `#0f1115` | Chart background color, used with the theme of its kind (see `background` under [Options](#options)). |
 | `data-refresh` | `60` | Seconds between refreshes while the page is visible. `0` turns refresh off. |
 | `data-preview` | `false` | `true` also lists the symbols in preview (the futures): the symbol search gets a **Futures** tab. |
+| `data-updates` | `false` | `true` turns on the new-version notice (see `updates` under [Options](#options)). Off by default: `embed.js` always loads the newest build the chart host serves. |
 | `data-base` | The script's host | Chart API root URL, for example when you use a proxy. |
 
 On the `<script>` tag, `data-key` sets the key for every chart on the page, `data-layer-bundle="false"` skips the
@@ -704,7 +728,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `resolution` | `5m` | One of `1m`, `5m`, `15m`, `1h`, `1d`, `1w`. |
 | `days` | Depends on resolution | Number of days to show. Each resolution has a maximum. |
 | `session` | `rth` | `rth` or `eth`. |
-| `layers` | None | Layer IDs: `levels`, `maxpain`, and IDs from registered layer plugins (the FlashAlpha layers). By default the chart opens with price and volume only. |
+| `layers` | None | Layer IDs: `levels`, `maxpain`, and IDs from registered layer plugins (the FlashAlpha layers); `session_vwap` and `open_interest` are a future's VWAP and Open interest. By default the chart opens with price and volume only. |
 | `storage` | `true` | Remembers the layers the reader turns on or off (localStorage) and opens with them next time, over `layers`. `false` turns it off. |
 | `storageKey` | `tradingview-gex-flashalpha:layers` | The localStorage key, to keep the picks of different charts apart. |
 | `controls` | `true` | `false` hides the toolbar (and the Layout menu: one chart). |
@@ -719,6 +743,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `live` | `false` | `true` draws 1m to 1h candles and levels live from the chart API's WebSocket (`/v1/live`, FlashAlpha chart API only). While it is connected the refresh runs every 5 minutes; while it is down the chart refreshes as usual. |
 | `alerts` | `true` | The **🔔 Alert** menu after Indicators. `false` turns alerts off. See [Alerts](#alerts). |
 | `guide` | `true` | The **?** button at the right of the toolbar: the **Chart guide** panel (Quick start, a card per indicator, the toolbar's controls), the ⓘ next to each indicator in the Indicators menu that opens its card, and the tour offered once to a first-time reader. `false` leaves them out; the ⓘ on the legend stays. The `flashalpha:guide` event measures them (see [Events](#events)). |
+| `updates` | `true` | The **ⓘ About** menu at the right of the toolbar shows the version, and the chart checks `https://charts.flashalpha.com/latest.json` (the version the chart host serves) for a newer one, at most every 12 hours per browser (kept in localStorage under `tradingview-gex-flashalpha:update`). When there is one, a thin banner at the top of the chart links to its [release notes on GitHub](https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha/releases) (once per page; × closes it until the next version) and About says how to update. `false` makes no request: no banner, About shows the version only. `embed.js` sets `false` unless `data-updates="true"`. |
 | `preview` | `false` | `true` asks the chart API for the symbols in preview too (`/v1/symbols?preview=1`): the futures (`ES=F`), listed in the **Futures** tab of the symbol search. Not used with your own `source`. |
 | `theme` | `dark` | `dark`, `light`, or `auto` (follows the reader's system setting). |
 | `background` | Per theme | Background color. A dark color is used with the dark theme and a light color with the light theme; the other theme keeps its own background, so the text stays readable when the reader switches theme. A color given other than as hex or `rgb()` (a name, `hsl()`, `var()`) is used with both. You can also set the CSS variable `--fac-bg`. |
@@ -1207,6 +1232,8 @@ src/
   percent-levels.js     the level lines and labels on a Percent or Indexed to 100 scale (drawn on the candles)
   css.js, styles.css    the style sheet and its injection
   plugins/levels.js     the core layers (levels, maxpain, daily levels) as a layer plugin
+  plugins/vwap.js       VWAP for a future (session_vwap), as a layer plugin
+  plugins/open-interest.js  Open interest for a future (open_interest, a pane on daily charts), as a layer plugin
   components/           layout, toolbar, indicators, screenshot, legend, Upgrade box, empty state, brand
 scripts/                build (esbuild + lightningcss) and the source check
 test/                   node:test + jsdom, with a stand-in for Lightweight Charts

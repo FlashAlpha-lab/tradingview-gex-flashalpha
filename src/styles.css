@@ -13,7 +13,9 @@
 .fac-upsell[hidden] { display: none; }
 .fac-upsell a { padding: 3px 10px; border-radius: 4px; background: var(--fac-accent, #4f8cff); color: #fff; text-decoration: none; font-weight: 600; }
 .fac-narrow .fac-upsell { left: 8px; right: auto; top: auto; bottom: 34px; }
-.fac-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--fac-line, #262a33); }
+/* z-index 13: the toolbar's menus open over the chart guide (12), which covers the chart's body (all of it on phones);
+   under the indicator Settings dialog (20), which covers the whole chart. */
+.fac-bar { position: relative; z-index: 13; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--fac-line, #262a33); }
 .fac-timebar { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 3px 8px; border-top: 1px solid var(--fac-line, #262a33); }
 .fac-timebar .fac-group { border: 0; padding: 0; }
 .fac-spacer { flex: 1; }
@@ -86,8 +88,12 @@
 .fac-note { flex: 1; min-width: 0; text-align: center; color: var(--fac-muted, #8a909c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fac-narrow .fac-note { white-space: normal; text-overflow: clip; line-height: 1.3; }
 .fac-empty.fac-loading { background: transparent; pointer-events: none; }
+/* The FlashAlpha loader (components/loader.js): the logo over a sweeping line; its text is for screen readers only. */
+.fac-ld { display: flex; align-items: center; justify-content: center; }
+.fac-ld-art, .fac-ld-bar { display: block; flex: none; }
+.fac-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 /* a layer turned on or off waiting for the API: shown after 0.2 s, so a quick answer does not flash it */
-.fac-busy { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 2px 10px; border-radius: 10px;
+.fac-busy { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 6px 10px; border-radius: 10px;
   border: 1px solid var(--fac-line, #262a33); background: var(--fac-bg, #0f1115); color: var(--fac-muted, #8a909c); font-size: 12px;
   pointer-events: none; opacity: 0; transition: opacity .15s; }
 .fac-busy.on { opacity: 1; transition-delay: .2s; }
@@ -184,6 +190,9 @@
 .fac-ind-row > :first-child { flex: 1; min-width: 0; }
 .fac-ind-row .fac-icon { width: 26px; height: 24px; flex: none; color: var(--fac-muted, #8a909c); }
 .fac-ind-row .fac-icon svg { width: 15px; height: 15px; }
+/* A layer the resolution on screen does not draw: its row is dimmed, with "daily only" or "intraday only" beside it. */
+.fac-panel label.fac-ind-unfit, .fac-dlg-body label.fac-ind-unfit { color: var(--fac-muted, #8a909c); cursor: default; }
+.fac-ind-hint { margin-left: auto; font-size: 10px; }
 .fac-dlg-sub { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fac-muted, #8a909c); font-size: 11px; }
 .fac-dlg-hint { margin: 0 0 4px; color: var(--fac-muted, #8a909c); font-size: 11px; }
 .fac-panel .fac-lock .plan, .fac-dialog .fac-lock .plan { margin-left: auto; }
@@ -301,6 +310,36 @@
 .fac-tour-btns .fac-primary, .fac-tour-act { border-color: var(--fac-accent, #4f8cff); background: var(--fac-accent, #4f8cff); color: #fff; }
 .fac-tour-act { margin-bottom: 8px; }
 .fac-tour-target { border-radius: 6px; box-shadow: 0 0 0 2px var(--fac-accent, #4f8cff); }
+/* About (ⓘ at the right of the toolbar): name, version, update status, links. A dot on its button while a newer version exists. */
+.fac-about .fac-panel { width: 280px; white-space: normal; }
+.fac-about > button { position: relative; }
+.fac-account + .fac-about { margin-left: 4px; }   /* last in the toolbar, after Sign up / the plan */
+.fac-ab-has-new > button::after { content: ""; position: absolute; top: 5px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--fac-accent, #4f8cff); }
+.fac-ab-name { padding: 0 6px; font-weight: 600; }
+.fac-ab-what { padding: 2px 6px 0; color: var(--fac-muted, #8a909c); }
+.fac-ab-rows { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; padding: 8px 6px 0; border-top: 1px solid var(--fac-line, #262a33); }
+.fac-ab-rows dt { color: var(--fac-muted, #8a909c); }
+.fac-ab-rows dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fac-ab-status { display: flex; flex-direction: column; gap: 3px; margin: 8px 6px 0; padding: 6px 8px; border-radius: 6px; background: var(--fac-line, #262a33); }
+.fac-ab-ok { font-weight: 600; }
+.fac-ab-new { box-shadow: inset 3px 0 0 var(--fac-accent, #4f8cff); }
+.fac-ab-new span, .fac-ab-hint { color: var(--fac-muted, #8a909c); }
+.fac-ab-hint { font-size: 11px; }
+.fac-ab-hint code { font-size: 11px; word-break: break-all; }
+.fac-about a { color: var(--fac-accent, #4f8cff); text-decoration: none; }
+.fac-about a:hover { text-decoration: underline; }
+.fac-ab-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding: 8px 6px 0; border-top: 1px solid var(--fac-line, #262a33); }
+.fac-ab-foot { padding: 6px 6px 0; color: var(--fac-muted, #8a909c); font-size: 11px; }
+/* The new-version banner: a thin row at the top of the chart (of the group), above the toolbar. */
+.fac-update { order: -2; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-bottom: 1px solid var(--fac-line, #262a33);
+  background: var(--fac-bg, #0f1115) linear-gradient(rgba(79,140,255,0.14), rgba(79,140,255,0.14)); color: var(--fac-text, #d6d9e0); }
+.fac-up-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--fac-accent, #4f8cff); }
+.fac-up-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fac-up-cur { color: var(--fac-muted, #8a909c); }
+.fac-update a { flex: none; color: var(--fac-accent, #4f8cff); font-weight: 600; text-decoration: none; }
+.fac-update a:hover { text-decoration: underline; }
+.fac-update .fac-up-x { flex: none; width: 24px; height: 22px; font-size: 16px; line-height: 1; }
+.fac-narrow .fac-up-cur { display: none; }
 .fac-gd-bar { margin: 0; }
 .fac-gd-bar dt { margin-top: 8px; font-weight: 600; }
 .fac-gd-bar dt:first-child { margin-top: 0; }
@@ -342,7 +381,7 @@
    chart in focus (outlined); the other charts' own bars are hidden. */
 .fac-grp { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 240px;
   background: var(--fac-bg, #0f1115); color: var(--fac-text, #d6d9e0); font: 12px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
-.fac-grp-top { order: -1; position: relative; z-index: 10; }
+.fac-grp-top { order: -1; position: relative; z-index: 13; }   /* over a chart's guide (12), like .fac-bar */
 .fac-grp-grid { flex: 1; min-height: 0; display: grid; gap: 1px; background: var(--fac-line, #262a33); }
 .fac-cell { position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; background: var(--fac-bg, #0f1115); }
 .fac-cell[hidden] { display: none; }

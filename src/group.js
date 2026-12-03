@@ -33,10 +33,13 @@ export function mount(container, options) {
   const alertsKey = base ? base + ':alerts' : memoryKey();
   /** The options what is remembered goes with: a chart of the page with other options (or new ones) opens with its own. */
   const made = JSON.stringify([o.resolution, o.days, o.session, o.layout]);
+  /** True when `saved` was written by 1.4.0 or older (no `made`): see read(). */
+  let legacy = false;
   const saved = read();
   let layout = layoutById((saved && saved.layout) || o.layout || '1');
   /** Each chart's interval, range and session by position, kept for a chart the layout drops and brings back. */
   const slots = Array.from({ length: MAX_CHARTS }, (_, i) => (saved && Array.isArray(saved.charts) && saved.charts[i]) || null);
+  if (legacy) slots[0] = null;               // the first chart's values may be another page's options: it opens with this page's
 
   const root = document.createElement('div');
   root.className = 'fac-grp';
@@ -58,7 +61,16 @@ export function mount(container, options) {
 
   function read() {
     if (!groupKey) return null;
-    try { const v = JSON.parse(global.localStorage.getItem(groupKey)); return v && typeof v === 'object' && v.made === made ? v : null; } catch (e) { return null; }
+    let v;
+    try { v = JSON.parse(global.localStorage.getItem(groupKey)); } catch (e) { return null; }
+    if (!v || typeof v !== 'object') return null;
+    if (v.made === made) return v;
+    // Saved by 1.4.0 or older (no `made`; its save() also wrote while mounting, so the value may be a page's options): kept
+    // once only when it holds several charts, which only the reader's Layout pick (or a page's `layout`) makes, and this
+    // page sets no layout of its own. The charts the reader added keep their interval, range and session; the first chart
+    // opens with this page's options. Stored again at once with `made`.
+    if (v.made === undefined && o.layout == null && typeof v.layout === 'string' && layoutById(v.layout).n > 1) { legacy = true; return v; }
+    return null;
   }
   /** Not while mounting: only what the reader changes is remembered, not the options the page opened the group with. */
   function save() {
@@ -202,6 +214,7 @@ export function mount(container, options) {
   focus(saved && saved.active > 0 && saved.active < charts.length ? saved.active : 0);
   renderMenus();
   mounted = true;
+  if (legacy) save();
 
   const group = {
     /** Any id of LAYOUTS: '1', '2v', '2h', '3v' ... '4tr'. */
