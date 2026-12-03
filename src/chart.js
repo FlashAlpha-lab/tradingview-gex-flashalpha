@@ -134,7 +134,7 @@ export function mountChart(container, options, hooks = {}) {
   const stored = storedLayers();
   // Symbols in upper case, as /v1/symbols lists them (its asset_class, first_bar and last_bar are found by name).
   const state = { symbol: o.symbol ? String(o.symbol).toUpperCase() : o.symbol, res: o.resolution, days: o.days || DEFAULT_DAYS[o.resolution] || 5, symbols: [], loading: 0,
-    layers: new Set(o.exposure ? stored || o.layers : []), picked: !!stored, noData: null, plan: null, answered: false,
+    layers: new Set(o.exposure ? stored || o.layers : []), picked: !!stored, noData: null, plan: null, answered: false, planAsked: false,
     feed: null,                             // the live lane's {mode: 'live' | 'delayed', delay} (welcome); kept after it closes
     noKey: !o.source && !o.apiKey,          // locks like the free plan until a key's plan comes back (see lockedPlan)
     right: 0,                               // px a plugin keeps free at the price pane's right edge (ctx.reserveRight)
@@ -669,7 +669,11 @@ export function mountChart(container, options, hooks = {}) {
     // The spot candles need exposure rows even when no exposure layer is on; a chart without the exposure layers
     // (options.exposure false: candles only) asks no charts() at all.
     const q = o.exposure && intraday() && !future() && !layers.includes('exposure') ? [...layers, 'exposure'] : layers;
-    const [r, c] = await fetchWindow(from, to, q, sessions);
+    // A key whose plan no answer has named yet (a future, or 1d, with no GEX layer on asks no charts()): charts() is asked
+    // once anyway, for its plan, so the account button and the locks are the key's from the start, not "Sign up" and all open.
+    const askPlan = !q.length && o.exposure && !o.source && !state.noKey && state.plan == null && !state.planAsked;
+    if (askPlan) state.planAsked = true;
+    const [r, c] = await fetchWindow(from, to, askPlan ? ['levels_daily'] : q, sessions);
     if (ticket !== state.loading || destroyed) return;      // a newer load (or destroy) superseded this one
     // The account button (Sign up, or the plan's name) waits for the first answer; a plan in this one re-renders it below.
     if (!state.answered) { state.answered = true; toolbar.renderAccount(); }
@@ -858,6 +862,10 @@ export function mountChart(container, options, hooks = {}) {
     const hasDaily = view.callFor([levelsPlugin], 'hasDaily').some(Boolean);
     if (!intraday() && state.picked && ['levels', 'maxpain'].some(on) && !hasDaily) data.notes.push('GEX levels: pick 1m to 1h');
     else if (layers.includes('exposure') && !gated.includes('exposure') && !(c.exposure || []).length) data.notes.push('GEX levels: none yet in this window (they start at the 9:30 ET open)');
+    // Max pain on, levels drawn, but no row and no daily level has one (a future's levels may have none): said, not left blank.
+    else if (on('maxpain') && intraday() && !gated.includes('exposure') && (c.exposure || []).length
+      && !c.exposure.some(e => e.max_pain != null) && !(Array.isArray(c.levels_daily) && c.levels_daily.some(d => d.max_pain != null)))
+      data.notes.push(`Max pain: no value for ${state.symbol} in this window`);
     if (mode === 'prepend') {
       const shift = firstBefore == null ? -1 : data.bars.findIndex(b => b.time === firstBefore);
       if (lr && shift > 0) ts.setVisibleLogicalRange({ from: lr.from + shift, to: lr.to + shift });

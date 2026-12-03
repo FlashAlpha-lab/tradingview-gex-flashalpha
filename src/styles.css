@@ -157,6 +157,8 @@
 .fac-fullscreen { width: 100vw; height: 100vh; }
 .fac-narrow .fac-icon { width: 32px; height: 32px; }
 .fac-narrow .fac-account { margin-left: 2px; padding: 4px 8px; }
+/* A narrow chart (a 320 px phone): the right-hand buttons wrap inside the toolbar instead of pushing About out of the chart. */
+.fac-narrow .fac-right { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; max-width: 100%; }
 .fac-narrow .fac-feed { margin-left: 2px; padding: 2px 6px; font-size: 11px; }
 .fac-narrow .fac-sym-panel { width: 220px; }
 /* An indicator's line stays one line whatever its values (no wrap: the lines below never move as the pointer moves); the

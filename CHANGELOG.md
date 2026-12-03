@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.3 — 2026-12-03
+
+- Fix: a chart with a key knows the key's plan from its first load. A future (or a daily chart) with no GEX indicator on
+  asks no layers, and the plan came only with the first `/v1/charts` answer: until the reader turned a GEX indicator on,
+  the toolbar showed **Sign up** to a signed-in reader and the Indicators menu showed every GEX indicator open, even
+  below the plan it needs; turning one on then drew nothing and locked the menu. Such a chart now asks `/v1/charts` once
+  at its first load (layer `levels_daily` only) for the plan. Without a key nothing changes.
+- Max pain on, with no value in the window (no intraday row and no daily level has one, as for some futures): the
+  legend says "Max pain: no value for ES=F in this window" instead of showing nothing.
+- Fix: on a narrow chart (a 320 px phone) the buttons on the right of the toolbar wrap to a new row instead of pushing
+  **About** out of the chart.
+
 ## 1.6.2 — 2026-12-03
 
 - Docs: the futures coverage. 37 CME futures (`ES=F`, `NQ=F`, `CL=F`, `GC=F`, `ZN=F`...) with bars from 2025-11-28; 33 of

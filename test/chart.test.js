@@ -186,6 +186,24 @@ describe('mount', () => {
     } finally { globalThis.fetch = realFetch; }
   });
 
+  it('Max pain on with no value in the window (no row, no daily level has one): the legend says so', async () => {
+    const base = fakeSource();
+    const noMaxPain = Object.assign({}, base, { charts: (...a) => {
+      const out = base.charts(...a);
+      return Object.assign(out, { exposure: out.exposure && out.exposure.map(({ max_pain, ...e }) => e), levels_daily: [] });
+    } });
+    const el = host();
+    const { chart } = open(el, { source: noMaxPain, layers: ['maxpain'] });
+    await tick();
+    assert.match(shown(el.querySelector('.fac-legend')), /Max pain: no value for SPX in this window/);
+    await chart.setLayers(['levels']);
+    assert.doesNotMatch(shown(el.querySelector('.fac-legend')), /Max pain: no value/, 'only while Max pain is on');
+    const el2 = host();
+    open(el2, { layers: ['maxpain'] });              // rows with max pain: no note
+    await tick();
+    assert.doesNotMatch(shown(el2.querySelector('.fac-legend')), /Max pain: no value/);
+  });
+
   it('names the indicators the plan does not include on one legend line with an Upgrade link', async () => {
     const el = host();
     const { chart } = open(el, { source: fakeSource({ plan: null, gated: ['exposure'] }), layers: ['levels', 'maxpain'] });

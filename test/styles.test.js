@@ -22,3 +22,10 @@ it("the chart's z-indexes stay inside the chart: a stacking context of its own, 
   assert.deepEqual(rule.split('{')[0].trim().split(/,\s*/), ['.fac:not(.fac-touring)', '.fac-grp:not(.fac-touring)']);
   assert.match(css, /\.fac-tour \{ position: fixed;/, 'the box the exception is for');
 });
+
+it('a narrow chart (a 320 px phone) wraps its right-hand toolbar buttons instead of pushing About out of the chart', () => {
+  const rule = css.split('}').find(r => r.split('{')[0].trim() === '.fac-narrow .fac-right');
+  assert.ok(rule, 'a rule for .fac-narrow .fac-right');
+  assert.match(rule, /flex-wrap:\s*wrap/);
+  assert.match(rule, /max-width:\s*100%/, 'no wider than the toolbar');
+});

@@ -47,6 +47,8 @@ function fakeApi(plan = 'growth') {
   };
   fn.urls = urls;
   fn.count = part => urls.filter(x => x.includes(part)).length;
+  // The requests a test means: not the one /v1/charts a chart with a key asks at its first load for the key's plan (levels_daily alone).
+  fn.asks = part => urls.filter(x => x.includes(part) && !/[?&]layers=levels_daily(&|$)/.test(x)).length;
   return fn;
 }
 
@@ -87,7 +89,7 @@ describe('a future the chart engine samples (exposure: true)', () => {
     const { el, api } = open({ layers: ['levels', 'joined'] });
     await tick(60);
     assert.deepEqual(indicators(el), ['Test GEX', 'VWAP', 'Open interest'], 'GEX Levels has a layer without onFutures here');
-    assert.equal(api.count('/v1/charts/'), 0, 'neither levels nor joined is asked for ES=F');
+    assert.equal(api.asks('/v1/charts/'), 0, 'neither levels nor joined is asked for ES=F');
   });
 
   it('its session day is the CME trade date: 19:00 ET is the next day, Friday 18:00 is Monday; a stock keeps the ET date', async () => {

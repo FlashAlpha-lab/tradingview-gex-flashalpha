@@ -54,6 +54,8 @@ function fakeApi({ busy = false, bars = s => nightBars(s), exposure = [], plan =
   };
   fn.urls = urls; fn.busy = busy;
   fn.count = part => urls.filter(x => x.includes(part)).length;
+  // The requests a test means: not the one /v1/charts a chart with a key asks at its first load for the key's plan (levels_daily alone).
+  fn.asks = part => urls.filter(x => x.includes(part) && !/[?&]layers=levels_daily(&|$)/.test(x)).length;
   return fn;
 }
 
@@ -136,7 +138,7 @@ describe('price format per symbol', () => {
     assert.equal(api.count('/v1/symbols?preview'), 0);
     assert.deepEqual(formats(candles()), [{ type: 'price', precision: 6, minMove: 0.000001 }]);
     assert.match(legend(el), /^ZN=F110\.687500O /);
-    assert.equal(api.count('/v1/charts/'), 0, 'known as a future by its name before the first answer: no charts request');
+    assert.equal(api.asks('/v1/charts/'), 0, 'known as a future by its name before the first answer: no charts request');
   });
 
   it('setSymbol to a future the symbols list does not have: the bars answer says its decimals', async () => {
@@ -145,7 +147,7 @@ describe('price format per symbol', () => {
     await chart.setSymbol('ZN=F');
     assert.deepEqual(formats(candles()), [{ type: 'price', precision: 6, minMove: 0.000001 }]);
     assert.match(legend(el), /^ZN=F110\.687500O /);
-    assert.equal(api.count('/v1/charts/ZN'), 0);
+    assert.equal(api.asks('/v1/charts/ZN'), 0);
     await chart.setSymbol('AAPL');
     assert.deepEqual(formats(candles()).at(-1), { type: 'price', precision: 2, minMove: 0.01 }, 'back to two decimals for a stock');
   });
@@ -159,7 +161,7 @@ describe('a future', () => {
     assert.deepEqual(indicators(el), FUTURE_INDICATORS, 'the Indicators menu has no options indicator');
     assert.ok(el.querySelector('[data-g="range"] button'), 'the ranges stay');
     assert.equal(api.count('/v1/bars/ES%3DF'), 1);
-    assert.equal(api.count('/v1/charts/'), 0, 'no options layers are asked, though two are picked');
+    assert.equal(api.asks('/v1/charts/'), 0, 'no options layers are asked, though two are picked');
     assert.equal(MockSocket.all.length, 0, 'no /v1/live connection');
     assert.equal(el.querySelector('.fac-feed').hidden, true, 'nothing is said about a live feed');
     assert.deepEqual(chart.layers, ['levels', 'maxpain'], 'the picks are kept for the next stock');
@@ -172,7 +174,7 @@ describe('a future', () => {
     await tick(60);
     assert.ok(!off(el, '[data-g="session"]') && !off(el, '.fac-ind-menu'), 'a stock: the switch and the menu are back');
     assert.equal(el.querySelectorAll('[data-g="session"] button').length, 2);
-    assert.equal(api.count('/v1/charts/SPY'), 1);
+    assert.equal(api.asks('/v1/charts/SPY'), 1);
     assert.match(new URL(api.urls.find(x => x.includes('/v1/charts/SPY'))).searchParams.get('layers'), /exposure/);
     assert.equal(MockSocket.all.length, 1, 'and the live lane opens');
     assert.match(legend(el), /post-market/, 'a stock bar at 21:00 ET is labelled');
@@ -184,7 +186,7 @@ describe('a future', () => {
     await tick(60);
     assert.ok(off(el, '[data-g="session"]'));
     assert.deepEqual(indicators(el), FUTURE_INDICATORS);
-    assert.equal(api.count('/v1/charts/NQ'), 0);
+    assert.equal(api.asks('/v1/charts/NQ'), 0);
     assert.equal(MockSocket.all.at(-1).readyState, 3, 'the stock\'s socket is closed');
   });
 
@@ -193,7 +195,7 @@ describe('a future', () => {
     await tick(30);
     await chart.setLayers(['levels']);
     await tick(30);
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
     assert.doesNotMatch(legend(el), /GEX|Spot|wall/i);
   });
 
@@ -222,7 +224,7 @@ describe('a future', () => {
     await tick(30);
     assert.deepEqual(candles().data.map(b => new Date(b.time * 1000).toISOString().slice(0, 10)), ['2026-11-13', '2026-11-16', '2026-11-17']);
     assert.deepEqual(candles().data.map(b => b.close), [5005, 5006, 5007]);
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
   });
 
   it('a busy API (503) on a future shows the chart\'s normal error state', async () => {
@@ -326,7 +328,7 @@ describe('GEX layers for a future the chart engine samples (its /v1/symbols entr
     const { chart, el, api } = open({ preview: true, live: true, layers: ['levels', 'maxpain'] }, gexApi('growth'));
     await tick(60);
     assert.deepEqual(indicators(el), ['GEX Levels', ...FUTURE_INDICATORS]);
-    assert.equal(api.count('/v1/charts/ES%3DF'), 1, 'the picked GEX layers are asked');
+    assert.equal(api.asks('/v1/charts/ES%3DF'), 1, 'the picked GEX layers are asked');
     assert.match(new URL(api.urls.find(x => x.includes('/v1/charts/ES'))).searchParams.get('layers'), /exposure/);
     assert.ok(off(el, '[data-g="session"]'), 'still one CME session');
     assert.equal(MockSocket.all.length, 0, 'no live lane: the engine pushes no futures levels');
@@ -335,7 +337,7 @@ describe('GEX layers for a future the chart engine samples (its /v1/symbols entr
     await chart.setSymbol('NQ=F');                 // in the list without exposure: as before
     await tick(60);
     assert.deepEqual(indicators(el), FUTURE_INDICATORS);
-    assert.equal(api.count('/v1/charts/NQ'), 0);
+    assert.equal(api.asks('/v1/charts/NQ'), 0);
     assert.deepEqual(chart.layers, ['levels', 'maxpain'], 'the picks are kept');
   });
 
@@ -343,21 +345,41 @@ describe('GEX layers for a future the chart engine samples (its /v1/symbols entr
     const { chart, el, api } = open({ layers: ['levels'] }, gexApi('growth'));       // no preview: /v1/symbols lists stocks only
     await tick(80);
     assert.deepEqual(indicators(el), ['GEX Levels', ...FUTURE_INDICATORS]);
-    assert.equal(api.count('/v1/charts/ES%3DF'), 1, 'the picked layer is asked once the bars answer says exposure');
+    assert.equal(api.asks('/v1/charts/ES%3DF'), 1, 'the picked layer is asked once the bars answer says exposure');
     await chart.setSymbol('NQ=F');
     await tick(60);
     assert.deepEqual(indicators(el), FUTURE_INDICATORS, 'NQ=F: its bars answer has no exposure');
-    assert.equal(api.count('/v1/charts/NQ'), 0);
+    assert.equal(api.asks('/v1/charts/NQ'), 0);
+  });
+
+  it('a key with nothing picked: one /v1/charts at the first load, for its plan, so the account and the locks are the plan\'s from the start', async () => {
+    const { chart, el, api } = open({ preview: true }, gexApi('free'));
+    await tick(60);
+    const asked = api.urls.filter(x => x.includes('/v1/charts/'));
+    assert.equal(asked.length, 1, 'the plan is asked once');
+    assert.equal(new URL(asked[0]).searchParams.get('layers'), 'levels_daily', 'with the smallest layer');
+    assert.equal(chart.plan, 'free');
+    assert.equal(el.querySelector('.fac-account').textContent, 'Free', 'the plan\'s name, not "Sign up"');
+    assert.ok(locks(el).length > 0 && locks(el).every(t => /Growth$/.test(t)), 'locked before any layer is turned on: ' + locks(el).join(' | '));
+    await chart.setSymbol('NQ=F');
+    await chart.setSymbol('ES=F');
+    await tick(60);
+    assert.equal(api.count('/v1/charts/'), 1, 'known: not asked again');
+    // without a key: nothing to ask, "Sign up" and every paid layer locked as before
+    const b = open({ preview: true, apiKey: null }, gexApi('free'));
+    await tick(60);
+    assert.equal(b.api.count('/v1/charts/'), 0);
+    assert.equal(b.el.querySelector('.fac-account').textContent, 'Sign up');
   });
 
   it('below Growth its GEX layers are locked with "Growth", as futures data is in the API; a stock on the same plan keeps them open', async () => {
     const { chart, el, api } = open({ preview: true, layers: ['levels'] }, gexApi('basic'));
     await tick(60);
     assert.ok(locks(el).length > 0 && locks(el).every(t => /Growth$/.test(t)), locks(el).join(' | '));
-    const asked = api.count('/v1/charts/ES%3DF');
+    const asked = api.asks('/v1/charts/ES%3DF');
     await chart.reload();
     await tick(30);
-    assert.equal(api.count('/v1/charts/ES%3DF'), asked, 'locked: not asked again');
+    assert.equal(api.asks('/v1/charts/ES%3DF'), asked, 'locked: not asked again');
 
     await chart.setSymbol('SPY');
     await tick(60);
@@ -438,7 +460,7 @@ describe('VWAP for a future', () => {
     assert.deepEqual(lvRow(el), ['VWAP114.00'], 'the legend line: the latest value');
     LW.charts[0].crosshair.forEach(fn => fn({ time: times[1], point: { x: 0, y: 0 } }));
     assert.deepEqual(lvRow(el), ['VWAP101.50'], 'it follows the crosshair');
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
     assert.equal(el.querySelector('.fac-upsell').hidden, true);
     assert.equal(el.querySelector('.fac-lg-gated, .fac-lg-up'), null, 'no upsell');
 
@@ -498,7 +520,7 @@ describe('VWAP for a future', () => {
     rows = ROWS.concat([[200, '2026-11-13', 150, 50]]);
     await chart.reload();
     assert.deepEqual(values(s), WHOLE.concat((5700 + 7500) / 100));
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
   });
 
   it('takes the price format of the symbol', async () => {
@@ -547,7 +569,7 @@ describe('VWAP for a future', () => {
     await tick(30);
     assert.deepEqual(values(s), WHOLE);
     assert.equal(box(el).checked, true);
-    assert.equal(api.count('/v1/charts/ES'), 0);
+    assert.equal(api.asks('/v1/charts/ES'), 0);
   });
 
   it('a stock: no VWAP entry, no VWAP series, the Indicators menu markup is what it was', async () => {
@@ -602,7 +624,7 @@ describe('Open interest for a future', () => {
     assert.deepEqual([box(el, VWAP).disabled, hint(el, VWAP)], [false, null], 'VWAP draws on 5m');
     assert.equal(panes(LW), 1, 'no pane');
     assert.equal(line(series), undefined, 'no series before it is first drawn');
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
     assert.equal(el.querySelector('.fac-upsell').hidden, true);
   });
 
@@ -635,7 +657,7 @@ describe('Open interest for a future', () => {
     assert.deepEqual(paneLegend(el), ['Open interest2,150,000']);
     cross(LW, times[1]);
     assert.deepEqual(paneLegend(el), ['Open interest'], 'a day without a value: none');
-    assert.equal(api.count('/v1/charts/'), 0, 'no request for it');
+    assert.equal(api.asks('/v1/charts/'), 0, 'no request for it');
 
     box(el).click();
     await tick(30);
@@ -715,7 +737,7 @@ describe('Open interest for a future', () => {
     assert.equal(panes(LW), 2);
     assert.deepEqual(line(series).data, POINTS);
     assert.equal(box(el).checked, true);
-    assert.equal(api.count('/v1/charts/ES'), 0);
+    assert.equal(api.asks('/v1/charts/ES'), 0);
   });
 
   it('a stock: no Open interest entry, no pane, no disabled entry or hint on any resolution; the menu markup is what it was', async () => {
@@ -821,7 +843,7 @@ describe('symbol search with futures', () => {
     const { chart, el, api } = open({ symbol: 'SPY', preview: true });
     await tick(30);
     const menu = el.querySelector('[data-g="symbols"]');
-    assert.equal(api.count('/v1/charts/SPY'), 1);
+    assert.equal(api.asks('/v1/charts/SPY'), 1);
     menu.querySelector('button').click();
     tabOf(menu, 'futures').click();
     menu.querySelector('.fac-opt[data-v="ES=F"]').click();
@@ -838,8 +860,8 @@ describe('symbol search with futures', () => {
     await tick(30);
     assert.equal(chart.symbol, 'AAPL');
     assert.ok(!off(el, '[data-g="session"]') && !off(el, '.fac-ind-menu'), 'the stock controls are back');
-    assert.equal(api.count('/v1/charts/AAPL'), 1);
-    assert.equal(api.count('/v1/charts/ES'), 0);
+    assert.equal(api.asks('/v1/charts/AAPL'), 1);
+    assert.equal(api.asks('/v1/charts/ES'), 0);
   });
 
   it('keyboard: the open tab is in the Tab order, ArrowLeft / ArrowRight open the other, the list keys work in a tab', async () => {
@@ -913,7 +935,7 @@ describe('the chart group and the embed', () => {
     assert.ok(off(el, '.fac-grp-foot [data-g="session"]') && !off(el, '.fac-grp-top .fac-ind-menu'));
     assert.deepEqual(indicators(el), FUTURE_INDICATORS);
     assert.deepEqual(formats(candles()), [{ type: 'price', precision: 6, minMove: 0.000001 }]);
-    assert.equal(api.count('/v1/charts/'), 0);
+    assert.equal(api.asks('/v1/charts/'), 0);
   });
 
   it('embed.js: data-preview="true" mounts with preview on; without it the option is not set', async () => {
