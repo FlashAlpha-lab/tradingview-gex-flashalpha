@@ -3,12 +3,14 @@ import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mount } from '../src/index.js';
-import { LATEST_URL, RELEASES_URL, UPDATE_KEY, compareVersions, resetUpdatesPage, updateCheck } from '../src/updates.js';
+import { RELEASES_URL, UPDATE_KEY, compareVersions, latestUrl, resetUpdatesPage, updateCheck } from '../src/updates.js';
 
 /** The chart host's latest.json (private/scripts/build-host.mjs). */
 const RELEASE = { version: '1.7.0', date: '2026-12-10', url: 'https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha/releases/tag/v1.7.0' };
+/** The host the charts of these tests read from, and are told to ask for a newer version (updates: true). */
+const HOST = 'https://charts.flashalpha.com', LATEST_URL = HOST + '/latest.json';
 const open = (el, opts = {}) => mount(el, Object.assign({ symbol: 'SPX', refresh: 0, lightweightCharts: fakeLW(),
-  source: fakeSource(), layouts: false }, opts));
+  source: fakeSource(), layouts: false, updates: true, baseUrl: HOST }, opts));
 const realFetch = updateCheck.fetch, realVersion = updateCheck.version;
 /** The host's answer for the next checks; the URLs asked are in `asked`. */
 let asked = [];
@@ -110,7 +112,7 @@ describe('About and new version', () => {
 
   it('one request and one banner per page, at the top of a chart group', async () => {
     const a = host(), b = host();
-    const c1 = mount(a, { symbol: 'SPX', refresh: 0, lightweightCharts: fakeLW(), source: fakeSource(), storage: false });
+    const c1 = mount(a, { symbol: 'SPX', refresh: 0, lightweightCharts: fakeLW(), source: fakeSource(), storage: false, updates: true, baseUrl: HOST });
     const c2 = open(b, { storage: false });
     await tick();
     assert.equal(asked.length, 1);
@@ -121,18 +123,62 @@ describe('About and new version', () => {
     c1.destroy(); c2.destroy();
   });
 
-  it('updates: false asks nothing: no banner, About shows the version only; no banner without the toolbar', async () => {
-    const el = host(), chart = open(el, { updates: false });
+  it('off unless updates is true: nothing asked, no banner, About shows the version only; no banner without the toolbar', async () => {
+    // The default: the readers of a site that bundles the package are not told to update it.
+    for (const updates of [undefined, false]) {
+      const el = host(), chart = open(el, { updates });
+      await tick();
+      assert.deepEqual(asked, [], `updates: ${updates}`);
+      assert.equal(el.querySelector('.fac-update'), null);
+      assert.equal(el.querySelector('.fac-about .fac-ab-status'), null);
+      assert.match(el.querySelector('.fac-about .fac-ab-rows').textContent, /Version1\.6\.0/);
+      chart.destroy();
+    }
+    const plain = host(), c0 = mount(plain, { symbol: 'SPX', refresh: 0, lightweightCharts: fakeLW(), source: fakeSource(), baseUrl: HOST });
     await tick();
-    assert.deepEqual(asked, []);
-    assert.equal(el.querySelector('.fac-update'), null);
-    assert.equal(el.querySelector('.fac-about .fac-ab-status'), null);
-    assert.match(el.querySelector('.fac-about .fac-ab-rows').textContent, /Version1\.6\.0/);
-    chart.destroy();
+    assert.deepEqual(asked, [], 'no option at all');
+    assert.equal(plain.querySelector('.fac-update'), null);
+    c0.destroy();
     const el2 = host(), c2 = open(el2, { controls: false });
     await tick();
     assert.equal(el2.querySelector('.fac-update'), null);
     c2.destroy();
+  });
+
+  it('asks the host the chart reads from, never another: baseUrl + /latest.json; its own source and no baseUrl asks nothing', async () => {
+    assert.equal(latestUrl({ baseUrl: 'https://data.site.test/' }), 'https://data.site.test/latest.json');
+    assert.equal(latestUrl({ baseUrl: '' }), '/latest.json', "the page's own origin, where the chart API is");
+    assert.equal(latestUrl({ baseUrl: '', source: {} }), null);
+    const el = host(), chart = open(el, { baseUrl: 'https://data.site.test' });
+    await tick();
+    assert.deepEqual(asked, ['https://data.site.test/latest.json']);
+    chart.destroy();
+    resetUpdatesPage(); asked = []; window.localStorage.removeItem(UPDATE_KEY);
+    const el2 = host(), c2 = open(el2, { baseUrl: '' });           // its own source, no host named
+    await tick();
+    assert.deepEqual(asked, []);
+    assert.equal(el2.querySelector('.fac-update'), null);
+    assert.equal(el2.querySelector('.fac-about .fac-ab-status'), null, 'About shows the version only');
+    c2.destroy();
+  });
+
+  it("the answer kept is one host's: a chart of another host asks its own, on the same page and on the next", async () => {
+    updateCheck.fetch = url => { asked.push(url); const version = url.startsWith(HOST) ? '1.7.0' : '1.6.0';
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(Object.assign({}, RELEASE, { version })) }); };
+    const a = host(), b = host();
+    const own = open(a, { baseUrl: 'https://data.site.test', storage: false, controls: false }), ours = open(b, { storage: false });
+    await tick();
+    assert.deepEqual(asked, ['https://data.site.test/latest.json', LATEST_URL]);
+    assert.match(a.querySelector('.fac-about') ? a.querySelector('.fac-about').textContent : 'latest', /latest/i, 'its host serves what it runs');
+    assert.ok(b.querySelector('.fac-about').classList.contains('fac-ab-has-new'), '1.7.0 on the other host');
+    own.destroy(); ours.destroy();
+    // Next page: what HOST answered is in localStorage; a chart of the other host does not take it for its own.
+    resetUpdatesPage(); asked = [];
+    const c = host(), next = open(c, { baseUrl: 'https://data.site.test' });
+    await tick();
+    assert.deepEqual(asked, ['https://data.site.test/latest.json']);
+    assert.ok(!c.querySelector('.fac-about').classList.contains('fac-ab-has-new'));
+    next.destroy();
   });
 
   it('a release link that is not on the repository is not used; a development build does not ask', async () => {

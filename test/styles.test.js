@@ -15,3 +15,10 @@ it("the toolbar's menus (a chart's or a group's) open over the chart guide, unde
   assert.ok(z('.fac-grp-top') > z('.fac-guide'), "the group's top bar");
   assert.ok(z('.fac-dialog') > z('.fac-bar'), 'the dialog covers the toolbar');
 });
+
+it("the chart's z-indexes stay inside the chart: a stacking context of its own, but not around the tour's fixed box", () => {
+  const rule = css.split('}').find(r => /isolation:\s*isolate/.test(r));
+  assert.ok(rule, 'isolation: isolate');
+  assert.deepEqual(rule.split('{')[0].trim().split(/,\s*/), ['.fac:not(.fac-touring)', '.fac-grp:not(.fac-touring)']);
+  assert.match(css, /\.fac-tour \{ position: fixed;/, 'the box the exception is for');
+});

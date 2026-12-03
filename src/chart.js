@@ -90,7 +90,7 @@ export function mountChart(container, options, hooks = {}) {
     controls: true, symbolButtons: true, exposure: true, source: null, baseUrl: '', apiKey: null, refresh: 60, background: null,
     brand: null, theme: 'dark', upgradeUrl: UPGRADE_URL, signupUrl: SIGNUP_URL, account: true, debug: false, note: NOTE,
     styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true, guide: true, preview: false,
-    updates: true,
+    updates: false,
   }, options || {});
   // The indicators of a stock or an index, and those of a future (plugins with `futures: true`: VWAP, Open interest), each a
   // list of its own: the Indicators menu, the legend and the guide show the list of the symbol on screen (view.groups).
@@ -801,10 +801,17 @@ export function mountChart(container, options, hooks = {}) {
 
   /** "Loading…" over the price pane while a layer turned on or off waits for the API (after 0.2 s: no flash when quick). */
   const busyEl = global.document ? global.document.createElement('div') : null;
-  if (busyEl) { busyEl.className = 'fac-busy'; busyEl.innerHTML = barHtml('Loading…'); const body = $('.fac-body'); if (body) body.appendChild(busyEl); }
+  if (busyEl) { busyEl.className = 'fac-busy'; const body = $('.fac-body'); if (body) body.appendChild(busyEl); }
   let busyCount = 0;
   function whileBusy(p) {
-    const set = d => { busyCount += d; if (busyEl) busyEl.classList.toggle('on', busyCount > 0); };
+    // The line is in the page only while busy: its animation never ends, and a hidden one would still run.
+    const set = d => {
+      const was = busyCount > 0;
+      busyCount += d;
+      if (!busyEl || was === busyCount > 0) return;
+      busyEl.innerHTML = busyCount > 0 ? barHtml('Loading…') : '';
+      busyEl.classList.toggle('on', busyCount > 0);
+    };
     set(1);
     return Promise.resolve(p).finally(() => set(-1));
   }

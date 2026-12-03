@@ -341,11 +341,17 @@ describe('fullscreen, leaks and the tour', () => {
     window.localStorage.removeItem(TOUR_KEY); resetTourPage(); tourTiming.delay = 0;
     const el = host();
     open(el, { storage: true, storageKey: 'ui-fixes:' + Math.random() });
-    await tick(50);
+    // The offer follows the first drawn bars: on a busy machine that takes longer than one short wait.
+    for (let i = 0; i < 40 && !el.querySelector('.fac-tour-offer'); i++) await tick(50);
     el.querySelector('.fac-tour-offer [data-tour="start"]').click();
     assert.equal(document.activeElement, el.querySelector('.fac-tour [data-tour="next"]'));
+    // The tour's box is fixed over the whole page: the chart (and its group) is not a stacking context of its own meanwhile.
+    const around = [];
+    for (let p = el.querySelector('.fac-tour').parentElement; p && p !== el; p = p.parentElement) if (p.matches('.fac, .fac-grp')) around.push(p);
+    assert.ok(around.length >= 1 && around.every(p => p.classList.contains('fac-touring')));
     key(document.activeElement, 'Escape');
     assert.equal(el.querySelector('.fac-tour'), null);
+    assert.equal(el.querySelectorAll('.fac-touring').length, 0, 'back when the tour ends');
     assert.equal(document.activeElement, el.querySelector('[data-a="guide"]'));
   });
 });

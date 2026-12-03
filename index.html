@@ -36,7 +36,7 @@
       "@id": "https://flashalpha-lab.github.io/tradingview-gex-flashalpha/#code",
       "name": "tradingview-gex-flashalpha",
       "description": "Open-source JavaScript chart that draws options gamma exposure (GEX) levels on TradingView Lightweight Charts: call wall, put wall, gamma flip, max pain, 0DTE magnet, net GEX, strike heatmap, GEX profile, expiry heatmap, expected move, level events and 0DTE hedging flow.",
-      "version": "1.6.0",
+      "version": "1.6.2",
       "codeRepository": "https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha",
       "programmingLanguage": ["JavaScript", "TypeScript"],
       "runtimePlatform": "Web browser",
@@ -61,7 +61,7 @@
         { "@type": "Question", "name": "Is it free?",
           "acceptedAnswer": { "@type": "Answer", "text": "The chart is free and open source under the MIT license. FlashAlpha data needs an API key: the free plan shows candles and volume, GEX Levels and Net GEX start on Basic, and the strike heatmap, GEX profile, expiry heatmap, expected move, level events, 0DTE hedging flow and 0DTE scope are on Growth. With your own data source you need no key at all." } },
         { "@type": "Question", "name": "Which symbols and timeframes are supported?",
-          "acceptedAnswer": { "@type": "Answer", "text": "US stocks, ETFs and indices that the FlashAlpha chart API lists, such as SPX, SPY, QQQ, AAPL, MSFT and TSLA, on 1-minute, 5-minute, 15-minute, 1-hour, daily and weekly bars." } },
+          "acceptedAnswer": { "@type": "Answer", "text": "US stocks, ETFs and indices that the FlashAlpha chart API lists, such as SPX, SPY, QQQ, AAPL, MSFT and TSLA, and 37 CME futures such as ES=F, NQ=F, CL=F and GC=F (33 with the GEX indicators), on 1-minute, 5-minute, 15-minute, 1-hour, daily and weekly bars." } },
         { "@type": "Question", "name": "How often do the indicators update?",
           "acceptedAnswer": { "@type": "Answer", "text": "Every 60 seconds while the page is visible, and in real time with the optional live WebSocket mode." } },
         { "@type": "Question", "name": "Can I put the chart on my website?",
@@ -220,8 +220,9 @@
       volume, GEX Levels and Net GEX start on Basic, and the strike heatmap, GEX profile, expiry heatmap, expected move, level
       events, 0DTE hedging flow and 0DTE scope are on Growth. With your own data source you need no key at all. See <a href="https://flashalpha.com/pricing?utm_source=github&utm_medium=chart_page&utm_campaign=tradingview-gex-flashalpha">plans and pricing</a>.</dd>
     <dt>Which symbols and timeframes are supported?</dt>
-    <dd>US stocks, ETFs and indices that the FlashAlpha chart API lists, such as SPX, SPY, QQQ, AAPL, MSFT and TSLA, on 1-minute,
-      5-minute, 15-minute, 1-hour, daily and weekly bars.</dd>
+    <dd>US stocks, ETFs and indices that the FlashAlpha chart API lists, such as SPX, SPY, QQQ, AAPL, MSFT and TSLA, and 37 CME
+      futures such as ES=F, NQ=F, CL=F and GC=F (33 with the GEX indicators), on 1-minute, 5-minute, 15-minute, 1-hour, daily and
+      weekly bars.</dd>
     <dt>How often do the indicators update?</dt>
     <dd>Every 60 seconds while the page is visible, and in real time with the optional live WebSocket mode.</dd>
     <dt>Can I put the chart on my website?</dt>
@@ -258,7 +259,7 @@
 </footer>
 
 <!-- Loads Lightweight Charts, the chart and the FlashAlpha indicators from the FlashAlpha chart host. -->
-<script src="https://charts.flashalpha.com/embed.js?v=1.6.0"></script>
+<script src="https://charts.flashalpha.com/embed.js?v=1.6.2"></script>
 <script>
 (function () {
   'use strict';

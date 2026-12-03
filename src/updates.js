@@ -3,23 +3,33 @@ import { esc, rendered } from './util.js';
 import { VERSION } from './version.js';
 
 /**
- * The About menu (ⓘ at the right of the toolbar) and the new-version banner. The newest version is read from the chart
- * host (LATEST_URL: latest.json, written by private/scripts/build-host.mjs, so it is the version the host serves), not from
- * GitHub: the reader's browser talks only to the host it already reads the chart API from (no third party, the same CSP
- * connect-src). Asked once per page; the answer is kept CHECK_MS in localStorage (UPDATE_KEY). When it is newer than
- * the running version:
+ * The About menu (ⓘ at the right of the toolbar) and the new-version banner, which is off unless options.updates is true.
+ * The newest version is read from the chart host the chart reads its data from (latestUrl: options.baseUrl +
+ * /latest.json, written by private/scripts/build-host.mjs, so it is the version that host serves), not from GitHub: the
+ * reader's browser talks only to the host it already reads the chart API from (no third party, the same CSP
+ * connect-src). A chart with its own options.source and no baseUrl has no such host: it does not ask. Asked once per
+ * page; the answer is kept CHECK_MS in localStorage (UPDATE_KEY). When it is newer than the running version:
  *   - a thin banner at the top of the chart (of the group's frame: one per page) says so and links to the release on
  *     GitHub; × closes it for that version (remembered: it comes back only for a newer one);
  *   - the About menu shows the new version, its date, "What's new" and how to update; a dot marks its button.
- * options.updates false: no request, no banner, the About menu shows the version only. embed.js turns it off unless
- * data-updates="true" (an embed from the chart host updates by itself). A development build ('0.0.0-dev') does not ask.
+ * options.updates not true (the default): no request, no banner, the About menu shows the version only: the readers of
+ * a site that bundles the package are not told to update it. embed.js turns it on with data-updates="true" (an embed
+ * from the chart host updates by itself). A development build ('0.0.0-dev') does not ask.
  */
 
 export const REPO_URL = 'https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha';
 export const RELEASES_URL = REPO_URL + '/releases';
-/** { version, date, url }: the version the chart host serves, the date of its CHANGELOG heading, its GitHub release. */
-export const LATEST_URL = 'https://charts.flashalpha.com/latest.json';
-/** localStorage: { at, failed, latest: { version, url, date } } (the last check) and { dismissed: version } (the closed banner). */
+/**
+ * Where the newest version is asked: latest.json ({ version, date, url }) on the host the chart reads its data from
+ * (options.baseUrl; '' is the page's own origin). null with the page's own `source` and no baseUrl: no host to ask.
+ */
+export function latestUrl(o) {
+  const base = String((o && o.baseUrl) || '').replace(/[/]+$/, '');
+  return !base && o && o.source ? null : base + '/latest.json';
+}
+/** True when the chart asks for a newer version: options.updates true and a host to ask. */
+const asks = o => o.updates === true && latestUrl(o) != null;
+/** localStorage: { url, at, failed, latest: { version, url, date } } (the last check and the latest.json it asked) and { dismissed: version } (the closed banner). */
 export const UPDATE_KEY = 'tradingview-gex-flashalpha:update';
 /** A browser asks at most every 12 hours; after a failure (offline, blocked) again after an hour. */
 const CHECK_MS = 12 * 3600e3, RETRY_MS = 3600e3;
@@ -28,10 +38,10 @@ const fmtDate = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numer
 
 /** The running version and how the release is asked for; tests change them. */
 export const updateCheck = { version: VERSION, fetch: (url, init) => global.fetch(url, init) };
-/** One check and one banner per page. */
-let pageCheck = null, bannerOnPage = false;
+/** One check per host asked (latestUrl) and one banner per page. */
+let pageChecks = new Map(), bannerOnPage = false;
 /** Tests: as if the page had just loaded. */
-export const resetUpdatesPage = () => { pageCheck = null; bannerOnPage = false; };
+export const resetUpdatesPage = () => { pageChecks = new Map(); bannerOnPage = false; };
 
 /** 1, 0 or -1: version a against b, by major.minor.patch ('v' prefix and '-suffix' ignored). */
 export function compareVersions(a, b) {
@@ -61,25 +71,28 @@ function release(r) {
 /** The newest version ({ version, url, date }), or null when it is not known. */
 export function latestRelease(o) {
   if (/-dev$/.test(updateCheck.version)) return Promise.resolve(null);
-  if (pageCheck) return pageCheck;
-  const s = storage(o), saved = readSaved(s), now = Date.now();
+  const url = latestUrl(o);
+  if (url == null) return Promise.resolve(null);
+  if (pageChecks.has(url)) return pageChecks.get(url);
+  const keep = p => { pageChecks.set(url, p); return p; };
+  // The answer kept is the answer of one host: another host's (or one kept before the host was recorded) is not used.
+  const s = storage(o), all = readSaved(s), saved = all.url === url ? all : {}, now = Date.now();
   const known = saved.latest && typeof saved.latest.version === 'string' ? saved.latest : null;
-  if (saved.at > 0 && saved.at <= now && now - saved.at < (saved.failed ? RETRY_MS : CHECK_MS)) return (pageCheck = Promise.resolve(known));
-  pageCheck = (async () => {
+  if (saved.at > 0 && saved.at <= now && now - saved.at < (saved.failed ? RETRY_MS : CHECK_MS)) return keep(Promise.resolve(known));
+  return keep((async () => {
     const abort = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = abort ? setTimeout(() => abort.abort(), 8000) : null;
     try {
-      const r = await updateCheck.fetch(LATEST_URL, abort ? { signal: abort.signal } : undefined);
+      const r = await updateCheck.fetch(url, abort ? { signal: abort.signal } : undefined);
       const rel = r && r.ok ? release(await r.json()) : null;
       if (!rel) throw new Error('no release');
-      save(s, { at: Date.now(), failed: false, latest: rel });
+      save(s, { url, at: Date.now(), failed: false, latest: rel });
       return rel;
     } catch (e) {
-      save(s, { at: Date.now(), failed: true });
+      save(s, { url, at: Date.now(), failed: true, latest: known });
       return known;                            // the last one known, if any
     } finally { if (timer) clearTimeout(timer); }
-  })();
-  return pageCheck;
+  })());
 }
 
 const dateText = d => { const t = d ? Date.parse(d + 'T00:00:00Z') : NaN; return Number.isFinite(t) ? fmtDate.format(t) : ''; };
@@ -89,8 +102,8 @@ export function createAbout(view) {
   const { o, $, root } = view;
   const menu = $('.fac-about'), panel = menu && menu.querySelector('.fac-panel');
   const current = updateCheck.version, dev = /-dev$/.test(current);
-  /** 'off' (options.updates false), 'dev', 'checking', 'new', 'latest' or 'unknown'. */
-  let status = o.updates === false ? 'off' : dev ? 'dev' : 'checking', latest = null, banner = null;
+  /** 'off' (options.updates not true, or no host to ask), 'dev', 'checking', 'new', 'latest' or 'unknown'. */
+  let status = !asks(o) ? 'off' : dev ? 'dev' : 'checking', latest = null, banner = null;
 
   function statusHtml() {
     if (status === 'checking') return '<div class="fac-ab-status">Checking for updates…</div>';

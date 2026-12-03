@@ -403,14 +403,33 @@ How far back the indicators go (all 57 symbols unless named):
 
 When symbols or history are added, this section is updated in the next release.
 
-**Futures (preview).** The chart also draws CME futures as continuous front contracts named `ROOT=F` (`ES=F`, `NQ=F`,
-`ZN=F`, `CL=F`, `GC=F`...): price and volume, with each product's own price decimals and one CME session (no RTH /
-ETH switch, no options indicators, no live lane). They are in preview: readable by symbol (`symbol: 'ES=F'`), and
-listed in `/v1/symbols` and in the symbol search only with the `preview` option. The symbol search then has two tabs,
-**Stocks** and **Futures**: the same chart draws both. The Futures tab lists the futures by product group; the search
-box lists the open tab's matches first, then the other tab's matches under its name.
+**CME futures.** The chart also draws 37 CME futures as continuous front contracts named `ROOT=F` (`ES=F`, `NQ=F`,
+`CL=F`, `GC=F`, `ZN=F`...), each with its own price decimals and one CME session: a trade date starts at the 18:00 ET
+open, so there is no RTH / ETH switch, and futures have no live lane (the chart refreshes them). Their bars go back to
+2025-11-28. They are readable by symbol (`symbol: 'ES=F'`) and listed in `/v1/symbols` and in the symbol search with
+the `preview` option. The symbol search then has two tabs, **Stocks** and **Futures**: the same chart draws both. The
+Futures tab lists the futures by product group; the search box lists the open tab's matches first, then the other
+tab's matches under its name.
 
-**VWAP for futures.** The Indicators menu of a future has one indicator, **VWAP** (layer ID `session_vwap`, off by
+**GEX indicators for futures.** 33 of the futures have every indicator a stock has: GEX Levels (call wall, put wall,
+gamma flip, max pain, 0DTE magnet), Net GEX, the strike heatmap, the GEX profile, the expiry heatmap, expected move,
+level events, the 0DTE hedging flow and the daily levels, with level alerts. They need the **Growth** plan or higher
+on a future. Such a future says `exposure: true` in `/v1/symbols` and in its `/v1/bars` answer.
+
+| Group | Futures with GEX indicators |
+|---|---|
+| Equity index (4) | ES, NQ, RTY, YM |
+| Energy (4) | CL, NG, RB, HO |
+| Metals (5) | GC, SI, HG, PL, PA |
+| Rates (6) | ZT, ZF, ZN, TN, ZB, UB |
+| FX (7) | 6E, 6B, 6A, 6C, 6S, 6N, 6J |
+| Grains (5) | ZC, ZS, ZW, ZL, ZM |
+| Crypto (2) | BTC, ETH |
+
+The other four futures (SR3, HE, LE, BZ) have price and volume. The intraday GEX indicators of futures start on
+2026-12-03, their daily levels with the close of that trade date.
+
+**VWAP for futures.** Every future has **VWAP** in its Indicators menu (layer ID `session_vwap`, off by
 default, no plan needed): the session's volume-weighted average price, anchored at the start of each CME trade date
 (18:00 ET the evening before for most products). The chart computes it from the loaded bars: the running sum of each
 bar's `vwap` x `volume` over the running volume, started again when the bar's `tradeDate` changes (or its `contract`, on
@@ -421,7 +440,7 @@ at the start of a trade date: the 1D and 5D ranges do, a longer range (1M and up
 usually start in the middle of a session, where the anchor would be wrong. Drag further left and the line of that date
 appears once its start is loaded. A stock or an index has no VWAP entry.
 
-**Open interest for futures.** The second indicator of a future is **Open interest** (layer ID `open_interest`, off by
+**Open interest for futures.** Every future also has **Open interest** (layer ID `open_interest`, off by
 default, no plan needed): a line in a pane of its own under the price pane, from the `openInterest` of the daily bars
 (the figure CME publishes for each trade date; a 1w bar has the value of its last day that has one). It draws on 1d
 and 1w. On 1m to 1h its menu entry is disabled and says "daily only", as the VWAP entry says "intraday only" on 1d and
@@ -743,7 +762,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `live` | `false` | `true` draws 1m to 1h candles and levels live from the chart API's WebSocket (`/v1/live`, FlashAlpha chart API only). While it is connected the refresh runs every 5 minutes; while it is down the chart refreshes as usual. |
 | `alerts` | `true` | The **🔔 Alert** menu after Indicators. `false` turns alerts off. See [Alerts](#alerts). |
 | `guide` | `true` | The **?** button at the right of the toolbar: the **Chart guide** panel (Quick start, a card per indicator, the toolbar's controls), the ⓘ next to each indicator in the Indicators menu that opens its card, and the tour offered once to a first-time reader. `false` leaves them out; the ⓘ on the legend stays. The `flashalpha:guide` event measures them (see [Events](#events)). |
-| `updates` | `true` | The **ⓘ About** menu at the right of the toolbar shows the version, and the chart checks `https://charts.flashalpha.com/latest.json` (the version the chart host serves) for a newer one, at most every 12 hours per browser (kept in localStorage under `tradingview-gex-flashalpha:update`). When there is one, a thin banner at the top of the chart links to its [release notes on GitHub](https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha/releases) (once per page; × closes it until the next version) and About says how to update. `false` makes no request: no banner, About shows the version only. `embed.js` sets `false` unless `data-updates="true"`. |
+| `updates` | `false` | `true` turns on the new-version notice: the chart asks the host it reads its data from for the version that host serves (`baseUrl` + `/latest.json`; on `https://charts.flashalpha.com` that is the newest build), at most every 12 hours per browser (kept in localStorage under `tradingview-gex-flashalpha:update`). When it is newer than the running one, a thin banner at the top of the chart links to the [releases on GitHub](https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha/releases) (once per page; × closes it until the next version) and the **ⓘ About** menu says how to update. Off by default: the banner is for whoever maintains the page, and a site that bundles the package would show it to its own readers. Off, the chart makes no request and About (always there, at the right of the toolbar) shows the version only. No request either with your own `source` and no `baseUrl`: there is no chart host to ask. `embed.js` turns it on with `data-updates="true"`. |
 | `preview` | `false` | `true` asks the chart API for the symbols in preview too (`/v1/symbols?preview=1`): the futures (`ES=F`), listed in the **Futures** tab of the symbol search. Not used with your own `source`. |
 | `theme` | `dark` | `dark`, `light`, or `auto` (follows the reader's system setting). |
 | `background` | Per theme | Background color. A dark color is used with the dark theme and a light color with the light theme; the other theme keeps its own background, so the text stays readable when the reader switches theme. A color given other than as hex or `rgb()` (a name, `hsl()`, `var()`) is used with both. You can also set the CSS variable `--fac-bg`. |
@@ -1032,7 +1051,8 @@ const mySource = {
 - A symbol of `symbols()` can also have `name` (shown and searched in the symbol search), `price_decimals` (how many
   decimals its prices are written with; default 2) and `asset_class`. `asset_class: 'future'` with `product_group` puts
   it in the **Futures** tab of the search (the search has the tabs **Stocks** and **Futures** once the list has a
-  future) and draws it with price and volume only: `charts()` is not called for it.
+  future) and draws it with price and volume, VWAP and Open interest. With `exposure: true` it also has the GEX
+  indicators, and `charts()` is called for them as for a stock.
 - To lock layers by plan, return `plan` (`free`, `basic`, `growth`, `alpha`) from `charts`; layer plugins declare the
   plan each layer needs with `plans: { id: 'growth' }`.
 
@@ -1131,7 +1151,8 @@ points to larger, trending moves.
 
 **Which symbols are supported?**
 US stocks, ETFs and indices that the FlashAlpha chart API lists (`/v1/symbols`), such as SPX, SPY, QQQ, AAPL, MSFT and
-TSLA: 57 symbols on 2026-11-27. The full list is under [Which symbols are covered?](#which-symbols-are-covered).
+TSLA (57 symbols on 2026-11-27), and 37 CME futures such as ES=F, NQ=F, CL=F and GC=F, 33 of them with the GEX
+indicators. The full list is under [Which symbols are covered?](#which-symbols-are-covered).
 
 **Which timeframes are supported?**
 1-minute, 5-minute, 15-minute, 1-hour, daily and weekly bars, with regular or extended trading hours. GEX levels are drawn

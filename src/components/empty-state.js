@@ -34,7 +34,7 @@ export function createEmptyState(view) {
     state.noData = error;                                         // an unknown symbol is not polled again
     box.classList.remove('fac-loading');
     box.classList.toggle('fac-gate', error === 'api_key_required');
-    if (!error) { box.style.display = 'none'; return; }
+    if (!error) { box.style.display = 'none'; box.textContent = ''; return; }   // the loader's animation goes with it
     if (error === 'api_key_required') {
       box.innerHTML = `${PREVIEW}<div class="fac-gate-box">${ICONS.lock}<p class="fac-gate-ttl">${esc(GATE.title(state.symbol))}</p>`
         + `<p class="fac-gate-txt">${esc(view.plainFuture() ? GATE.plain : GATE.text)}</p><a class="fac-gate-cta" href="${esc(view.signupHref('gate'))}" ${view.ctaAttrs('gate', 'signup')} target="_blank" `

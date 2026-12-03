@@ -244,7 +244,9 @@ is taken in this body). They are camelCase like the bar fields here. A stock bod
   counts once its trading has opened (the first open of `session.hours`: Sunday 18:00 ET for Monday's on ES, 09:30 ET of
   the day itself for livestock), as a stock's day does; before that the window ends with the last traded session, so
   `sessions=1` on a weekend is Friday's. Weekdays only, no holiday calendar.
-- 1d is one bar per CME trade date, `ts` = the trade date at 00:00 UTC, built from that date's minutes when it is read.
+- 1d is one bar per CME trade date, `ts` = the trade date at 00:00 UTC. The running trade date is built from its minutes
+  when it is read; the earlier ones are stored days (a late minute is in its day about 30 s later; in US regular hours only for the
+  last 7 days, an older day is built again after the close).
   `closed` is false until the trade date is over (18:00 ET of its day). `closeKind` says what `close` is:
   `settlement_final` or `settlement_preliminary` (the CME settlement, once the trade date is over and a settlement is
   stored; `high` or `low` is widened to hold it), or `last` (the last trade: the running trade date, and a date with no
@@ -262,14 +264,18 @@ is taken in this body). They are camelCase like the bar fields here. A stock bod
 - 1w and 1M are folded from those days (weeks start on Monday) and have no `contract`, `tradeDate`, `closeKind`,
   `settlement`, `settlementFinal` or `clearedVolume`. They carry `openInterest`: open interest is a level, not a sum,
   so it is the value of the last day of the period that has one (left out when no day has one).
-- **Window caps** (2026-12-02). Every bar of a future is built from its minutes when it is read, so a window is at most:
-  1m 3 days, 5m 10 days, 15m 31 days, 1h 62 days, 1d, 1w and 1M 62 days (1w and 1M start at the week or month the cut
-  falls in, so that period is whole: about 9 weeks, 3 months). A longer window is cut to its newest part with status
+- **Window caps** (2026-12-02). An intraday bar of a future is built from its minutes when it is read, so a window is at
+  most: 1m 3 days, 5m 10 days, 15m 31 days, 1h 62 days. 1d, 1w and 1M are read from stored days and have no cap, like
+  a stock's 1d (with no `from`: two years). Only while the stored days are not built whole yet (the first 10 to 15
+  minutes after the first deploy; after a first deploy in US regular hours until the close), or when their builder has
+  been down for more than 7 days, they are cut to 62 days (1w and 1M start
+  at the week or month the cut falls in, so that period is whole: about 9 weeks, 3 months). A longer window is cut to its newest part with status
   200, the answer's `from` is where it starts and the body has `"truncated": true`, as for a stock rollup. With no
-  `from` the window is the last 5 days (1m: 3) or the last 62 days (1d and up), and nothing is marked as cut. Page back
+  `from` an intraday window is the last 5 days (1m: 3), and nothing is marked as cut; a 1d, 1w or 1M read with no
+  `from` that gets 62 days and not its two years has `"truncated": true`. Page back
   with `to` = the answer's `from`, or `to` = the `ts` of the oldest bar. A `sessions` window is never cut.
-- **Busy**: each reader process runs one read of a future at a time (all futures and resolutions together; 1m
-  `/latest` and every stock read are not counted). A read that has waited 2 s for its turn is answered like a database that does
+- **Busy**: each reader process runs one intraday read of a future at a time (all futures together; 1m `/latest`, the
+  1d, 1w and 1M reads from stored days and every stock read are not counted). A read that has waited 2 s for its turn is answered like a database that does
   not answer: the last good answer of the same query with `X-Chart-Stale`, else `503 questdb_unavailable`. Ask again
   later; do not retry in a loop. An answer is shared for 30 s per symbol, resolution and window, like a stock's.
 - `/latest`: 1m is the newest stored minute, `closed: true`, about 15 to 75 seconds behind (the feed posts a minute 15 s

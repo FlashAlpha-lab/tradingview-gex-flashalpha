@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.6.2 — 2026-12-03
+
+- Docs: the futures coverage. 37 CME futures (`ES=F`, `NQ=F`, `CL=F`, `GC=F`, `ZN=F`...) with bars from 2025-11-28; 33 of
+  them have every indicator a stock has (GEX Levels, Net GEX, the heatmaps, the GEX profile, expected move, level events,
+  the 0DTE hedging flow, daily levels), on the Growth plan or higher, from 2026-12-03. README "Which symbols are
+  covered?" lists them by group; the package description, keywords, `llms.txt` and the demo page's FAQ name futures.
+  No code change.
+
+## 1.6.1 — 2026-12-03
+
+- Fix: the chart no longer paints over the page around it. Its toolbar had a z-index (13) in the page's own stacking
+  order, so on a page with a sticky header or a dropdown above the chart the toolbar covered them. The chart is now a
+  stacking context of its own (`isolation: isolate`): its z-indexes order its own parts only. The tour's box, which is
+  placed over the whole page, is the exception while it is open.
+- The new-version notice is **off by default** (`updates: false`); `updates: true` turns it on (`embed.js`:
+  `data-updates="true"`, as before). A site that bundles the npm package showed the notice, with "npm i ...", to its own
+  readers. The About menu stays and shows the version.
+- The new-version check asks the host the chart reads its data from (`baseUrl` + `/latest.json`), not always
+  `charts.flashalpha.com`; a chart with its own `source` and no `baseUrl` does not ask. A page's CSP and its choice of
+  host hold for this request too.
+- Fix: the loader's line is in the page only while it shows. The "Loading…" pill of a drawn chart and the hidden
+  loader of a chart that has drawn kept an endless animation running for the life of the chart.
+- The notice and About link to the releases page of the repository, not to the release of one version (which may not
+  be published).
+- The answer of the new-version check is kept per host asked: a chart of another host asks its own.
+- Fix (1.6.0): the 0DTE hedging flow of a stock on 1h with extended hours lost the first bar of each session.
+
 ## 1.6.0 — 2026-12-03
 
 - **About** (ⓘ, last in the toolbar, after Sign up or the plan's name): the chart's name, its version, the Lightweight Charts

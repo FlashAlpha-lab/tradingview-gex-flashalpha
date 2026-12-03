@@ -721,9 +721,11 @@ describe('mount', () => {
     release = false;
     const p = chart.setLayers(['levels']);
     assert.ok(el.querySelector('.fac-busy').classList.contains('on'));
+    assert.ok(el.querySelector('.fac-busy svg.fac-ld-bar'), 'the line while it waits');
     release();
     await p;
     assert.equal(el.querySelector('.fac-busy').classList.contains('on'), false);
+    assert.equal(el.querySelector('.fac-busy').innerHTML, '', 'no line (and no endless animation) left in the page');
     assert.equal(calls('bars').length, before.bars, 'no bars request');
     assert.equal(calls('charts').length, before.charts + 1);
     assert.deepEqual(calls('charts').at(-1).q.layers, ['levels_daily']);
@@ -978,6 +980,8 @@ describe('mount', () => {
     await tick();
     assert.equal(box.style.display, 'none');
     assert.ok(!box.classList.contains('fac-loading'));
+    assert.equal(box.innerHTML, '', 'the hidden box keeps no loader (its animation would run on)');
+    assert.equal(el.querySelector('.fac-busy').innerHTML, '', 'nor does the "Loading…" pill of a chart that is not busy');
     chart.destroy();
   });
 

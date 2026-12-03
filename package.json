@@ -1,7 +1,7 @@
 {
   "name": "tradingview-gex-flashalpha",
-  "version": "1.6.0",
-  "description": "TradingView-style candlestick chart with options gamma exposure (GEX): call wall, put wall, gamma flip, max pain, net GEX and GEX heatmaps. Built on Lightweight Charts, data from the FlashAlpha API.",
+  "version": "1.6.2",
+  "description": "TradingView-style candlestick chart with options gamma exposure (GEX) for US stocks, ETFs, indices and CME futures: call wall, put wall, gamma flip, max pain, net GEX and GEX heatmaps. Built on Lightweight Charts, data from the FlashAlpha API.",
   "keywords": [
     "options",
     "gamma-exposure",
@@ -29,7 +29,10 @@
     "flashalpha",
     "flashalpha-api",
     "net-gex",
-    "gex-heatmap"
+    "gex-heatmap",
+    "futures",
+    "cme-futures",
+    "futures-gex"
   ],
   "homepage": "https://flashalpha-lab.github.io/tradingview-gex-flashalpha/",
   "repository": {

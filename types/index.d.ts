@@ -193,10 +193,11 @@ export interface MountOptions {
      */
     guide?: boolean;
     /**
-     * Checks https://charts.flashalpha.com/latest.json (the version the chart host serves) for a version newer than this
-     * one, at most every 12 hours per browser: a banner at the top of the chart links to its release notes on GitHub, and
-     * the ⓘ About menu says how to update. `false` makes no request (About then shows the version only). Default `true`
-     * (embed.js: `false` unless data-updates="true").
+     * `true` turns on the new-version notice: the chart asks the host it reads its data from (`baseUrl` + `/latest.json`:
+     * the version that host serves) for a version newer than this one, at most every 12 hours per browser; a banner at
+     * the top of the chart then links to the releases on GitHub, and the ⓘ About menu says how to update. No request with
+     * your own `source` and no `baseUrl`. Default `false`: no request, About shows the version only (a site that bundles
+     * the package does not show its readers a notice to update it). embed.js: `true` with data-updates="true".
      */
     updates?: boolean;
     /**

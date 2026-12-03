@@ -109,6 +109,17 @@ export function createTour(view) {
     return `<button type="button" class="fac-tour-act" data-tour="turnon">Turn on ${esc(g.name)}</button>`;
   }
 
+  /**
+   * The chart (and its group) is a stacking context of its own (styles.css: isolation), which would keep the tour's box,
+   * fixed over the whole page, under the page's own layers: lifted while the tour is open.
+   */
+  let lifted = [];
+  function touring(on) {
+    if (on) lifted = [root, view.frame()].filter(Boolean);
+    for (const el of lifted) el.classList.toggle('fac-touring', on);
+    if (!on) lifted = [];
+  }
+
   function start(from) {
     if (pop) return;
     removeOffer();
@@ -121,6 +132,7 @@ export function createTour(view) {
     pop.className = 'fac-tour';
     pop.setAttribute('role', 'dialog');
     pop.addEventListener('click', onClick);
+    touring(true);
     root.appendChild(pop);
     global.addEventListener('resize', place);
     global.addEventListener('scroll', place, true);
@@ -186,6 +198,7 @@ export function createTour(view) {
     target = null;
     const f = document.activeElement, had = !quiet && (!f || f === document.body || pop.contains(f));
     pop.remove();
+    touring(false);
     pop = null; steps = []; at = -1;
     global.removeEventListener('resize', place);
     global.removeEventListener('scroll', place, true);
