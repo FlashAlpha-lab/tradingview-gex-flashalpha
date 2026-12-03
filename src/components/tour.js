@@ -8,7 +8,8 @@ import { esc } from '../util.js';
  * group that is not on screen, without the toolbar or the indicators (controls, exposure false) or with options.guide false.
  * The tour: up to five steps, each pointing at the control it is about (ringed), in a box beside it: symbol and interval,
  * Indicators (with "Turn on GEX Levels" in place), the legend and its ⓘ, Alert, the "?" chart guide. Back / Next / Done,
- * × or Escape leaves it. The chart stays usable under it.
+ * × or Escape leaves it. The chart stays usable under it. On a future (no options data) the Indicators step is skipped
+ * (its button is not shown) and the other texts name no indicator or level.
  * Measured with `flashalpha:guide` events (view.track): tour_offer, tour_offer_dismiss { how }, tour_start, tour_step
  * { step, id, steps }, tour_exit { step, id, steps, how } (where readers leave), tour_done { steps }, turn_on { from: 'tour' }.
  */
@@ -55,7 +56,7 @@ export function createTour(view) {
     offerEl.setAttribute('role', 'dialog');
     offerEl.setAttribute('aria-label', 'Chart tour');
     offerEl.innerHTML = '<button type="button" class="fac-icon fac-tour-x" data-tour="close" title="Close" aria-label="Close">×</button>'
-      + '<b>New to this chart?</b><span>A 1-minute tour: the toolbar, the indicators and the legend.</span>'
+      + `<b>New to this chart?</b><span>A 1-minute tour: ${view.future() ? 'the toolbar and the legend' : 'the toolbar, the indicators and the legend'}.</span>`
       + '<div class="fac-tour-btns"><button type="button" class="fac-primary" data-tour="start">Take the tour</button>'
       + '<button type="button" data-tour="later">Not now</button></div>';
     offerEl.addEventListener('click', e => {
@@ -82,13 +83,16 @@ export function createTour(view) {
       text: 'ƒx Indicators turns on what the chart draws from options data. Start with GEX Levels: the call wall, the put wall '
         + 'and the gamma flip.' },
     { id: 'legend', el: () => $('.fac-legend'), title: 'Legend',
-      text: 'The values at the bar under your cursor, one line per indicator. Hover or tap ⓘ next to a name for what it shows.' },
+      text: 'The values at the bar under your cursor, one line per indicator. Hover or tap ⓘ next to a name for what it shows.',
+      future: 'The values at the bar under your cursor.' },
     { id: 'alert', el: () => $('.fac-alerts > button'), title: 'Alerts',
-      text: 'Get told when the price crosses a level or a price you set, while the chart is open.' },
+      text: 'Get told when the price crosses a level or a price you set, while the chart is open.',
+      future: 'Get told when the price crosses a price you set, while the chart is open.' },
     { id: 'guide', el: () => $('[data-a="guide"]'), title: 'Chart guide',
-      text: 'Every indicator explained, and what each control does. Open it any time.' },
+      text: 'Every indicator explained, and what each control does. Open it any time.',
+      future: 'What each control does. Open it any time.' },
   ];
-  const shown = el => !!el && !el.closest('[hidden]');
+  const shown = el => !!el && !el.closest('[hidden], .fac-off');
 
   /** The Indicators step's action: turn on GEX Levels in place, it is on, or the plan it needs. */
   function actionHtml() {
@@ -131,7 +135,7 @@ export function createTour(view) {
     pop.setAttribute('aria-label', `Chart tour, step ${i + 1} of ${n}`);
     pop.innerHTML = `<div class="fac-tour-head"><span class="fac-tour-n">${i + 1} / ${n}</span>`
       + '<button type="button" class="fac-icon fac-tour-x" data-tour="close" title="Close the tour" aria-label="Close the tour">×</button></div>'
-      + `<b class="fac-tour-ttl">${esc(s.title)}</b><p>${esc(s.text)}</p>${s.action ? actionHtml() : ''}`
+      + `<b class="fac-tour-ttl">${esc(s.title)}</b><p>${esc((view.future() && s.future) || s.text)}</p>${s.action ? actionHtml() : ''}`
       + `<div class="fac-tour-btns">${i ? '<button type="button" data-tour="back">Back</button>' : ''}<span class="fac-spacer"></span>`
       + `<button type="button" class="fac-primary" data-tour="next">${last ? 'Done' : 'Next'}</button></div>`;
     place();

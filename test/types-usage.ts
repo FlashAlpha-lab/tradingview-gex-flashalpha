@@ -21,6 +21,9 @@ c.setLayers(['levels']).then(() => c.chart.timeScale().fitContent());
 c.setStyle('putWall', { visible: false });
 const color: string = c.styles.callWall.color;
 const ids: string[] = FlashAlphaChart.layers;
+const futures = mount(document.body, { symbol: 'ES=F', lightweightCharts: LightweightCharts, preview: true,
+  source: { symbols: () => [{ symbol: 'ES=F', asset_class: 'future', name: 'E-mini S&P 500', price_decimals: 2, product_group: 'Equity index' }],
+    bars: () => ({ bars: [], assetClass: 'future', priceDecimals: 2 }), charts: () => ({}) } });
 const alert = c.addAlert({ target: 'callWall', condition: 'up', trigger: 'minute' });
 const alertIds: string[] = c.alerts.map(a => a.id);
 const removed: boolean = c.removeAlert(alert.id);

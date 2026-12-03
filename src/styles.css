@@ -101,6 +101,8 @@
 .fac-menu.open .fac-sym-panel { display: flex; flex-direction: column; }
 .fac-sym-panel { width: 250px; min-width: 0; overflow: hidden; }
 .fac-dd .fac-panel:not(.fac-sym-panel) { min-width: 150px; }
+.fac-tabs.fac-sym-tabs { padding: 0; margin-bottom: 6px; }
+.fac-sym-tabs button { flex: 1; min-height: 32px; }
 .fac-search { box-sizing: border-box; width: 100%; margin-bottom: 4px; padding: 5px 8px; background: transparent; color: inherit;
   border: 1px solid var(--fac-line, #262a33); border-radius: 4px; font: inherit; outline: none; }
 .fac-search:focus { border-color: var(--fac-accent, #4f8cff); }
@@ -111,6 +113,9 @@
 .fac-opt.on { color: var(--fac-accent, #4f8cff); font-weight: 600; }
 .fac-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--fac-muted, #8a909c); font-weight: 400; }
 .fac-none { padding: 6px 8px; color: var(--fac-muted, #8a909c); }
+.fac-opt-grp { margin-top: 4px; padding: 8px 8px 2px; border-top: 1px solid var(--fac-line, #262a33); font-weight: 600; }
+.fac-opt-sub { padding: 4px 8px 2px; color: var(--fac-muted, #8a909c); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.fac .fac-off, .fac-grp .fac-off { display: none; }
 .fac-right { display: flex; align-items: center; gap: 2px; }
 .fac-right .fac-menu { border: 0; }
 .fac-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 28px; padding: 0; border: 0;

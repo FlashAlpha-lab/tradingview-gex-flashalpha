@@ -6,11 +6,12 @@ import { esc } from '../util.js';
  * "Upgrade" over the chart while a layer that is on needs a higher plan than the key's: names them and the lowest plan.
  * Without a key it says "Sign up free" and links to signupUrl, like the legend's "Not in your plan" line.
  * Hidden for now: shown only with options.upsell: true (the locks in the Indicators menu link to the pricing page).
+ * Never over a future: it has no such layers.
  */
 export function createUpsell(view) {
   const box = view.$('.fac-upsell');
   function render() {
-    if (!view.o.upsell) { box.hidden = true; return; }
+    if (!view.o.upsell || view.future()) { box.hidden = true; return; }
     const { layerPlan, layerList } = view;
     const wanted = [...view.state.layers].filter(view.locked);
     if (!wanted.length) { box.hidden = true; return; }

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.5.0 — 2026-12-02
+
+- **Futures in the same chart.** A symbol whose `asset_class` is `future` (the chart API's `ES=F`, `ZN=F`, `CL=F`...) is
+  drawn with price and volume only:
+  - no RTH / ETH switch (a future has one CME session; the API ignores `session` for it), and no "pre-market" /
+    "post-market" label on its bars;
+  - no options data: the Indicators menu, the plugins' toolbar controls, the indicator lines of the legend, the level
+    targets of an alert, the Upgrade box and the note under the chart are not shown, and `/v1/charts` is not asked. The
+    reader's picked layers are kept and come back with the next stock;
+  - no live lane (`/v1/live` is not opened); the chart refreshes as usual;
+  - daily candles are one per CME trade date, as the API sends them;
+  - the chart guide and the tour skip the indicator steps and name no level.
+- **Price format per symbol:** a symbol with `price_decimals` (from `symbols()`, or from a future's bars answer) is written
+  with that many decimals on the price scale, the crosshair, the last-price label, the legend and the Alert menu
+  (`ZN=F`: 6). Without it nothing changes: 2 decimals.
+- **Symbol search:** when the list has a future, the panel has two tabs, **Stocks** and **Futures** (the tab of the symbol
+  on screen opens first). Stocks are listed as before. The Futures tab lists the futures by product group (Equity index,
+  Rates, FX, Energy, Metals, Grains, Livestock, Crypto), found by root (`ES`), symbol (`ES=F`) or name. The search box
+  lists the open tab's matches first, then the other tab's matches under its name. Keyboard: the open
+  tab is in the Tab order (Shift+Tab from the search box), ArrowLeft / ArrowRight open the other tab. A list without a
+  future has no tabs: the panel is as before.
+- **Option `preview`** (default `false`; embed: `data-preview="true"`): the chart asks `/v1/symbols?preview=1`, which also
+  lists the symbols in preview (the futures). `chartEngineSource(baseUrl, apiKey, { preview: true })` does the same.
+  Without it the list is the public one. A future opened by its symbol (`symbol: 'ES=F'`) works either way: the bars
+  answer says what it is.
+- **Older bars after a busy API:** when the API answers `questdb_unavailable` (503) to the window before the first bar,
+  the next drag to the left edge asks again. Any other error still stops the paging until the symbol, interval or range
+  changes.
+- Types: `SymbolInfo` (`asset_class`, `name`, `price_decimals`, `product_group`, `session`, `preview`).
+
 ## 1.4.0 — 2026-12-01
 
 - **Chart guide**, in three places from one short text per indicator (plugin field `guide`):

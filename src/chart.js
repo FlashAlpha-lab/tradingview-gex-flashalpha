@@ -86,7 +86,7 @@ export function mountChart(container, options, hooks = {}) {
     symbol: null, resolution: '5m', days: null, session: 'rth', layers: [],
     controls: true, symbolButtons: true, exposure: true, source: null, baseUrl: '', apiKey: null, refresh: 60, background: null,
     brand: null, theme: 'dark', upgradeUrl: UPGRADE_URL, signupUrl: SIGNUP_URL, account: true, debug: false, note: NOTE,
-    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true, guide: true,
+    styles: null, storage: true, storageKey: STORAGE_KEY, upsell: false, live: false, alerts: true, guide: true, preview: false,
   }, options || {});
   const { groups, homes } = buildIndicators(plugins);
   const plotDefs = new Map(groups.flatMap(g => g.plots.map(p => [p.id, p])));
@@ -98,7 +98,7 @@ export function mountChart(container, options, hooks = {}) {
   /** The current style of every plot (indicator Settings, Style tab). */
   const styles = Object.fromEntries([...plotDefs.keys()].map(id => [id, defaultStyle(id)]));
   if (!o.apiKey) o.apiKey = getLicenseKey();
-  const source = o.source || chartEngineSource(o.baseUrl, o.apiKey);
+  const source = o.source || chartEngineSource(o.baseUrl, o.apiKey, { preview: !!o.preview });
   const layerList = plugins.flatMap(p => p.layers);
   const layerPlan = Object.assign({}, ...plugins.map(p => p.plans || {}));
   /**
@@ -129,6 +129,22 @@ export function mountChart(container, options, hooks = {}) {
   const data = { bars: [], byTime: new Map(), exposure: [], gexByTime: new Map(), notes: [], gated: [] };
   const query = {};                       // extra charts() parameters, set by plugins
   const intraday = () => INTRADAY.includes(state.res);
+  /** What is known of the symbol on screen: its symbols() entry, filled from a future's bars answer when that had none. */
+  const meta = () => (Array.isArray(state.symbols) && state.symbols.find(x => x.symbol === state.symbol)) || null;   // not a list: an error answer
+  /**
+   * True for a future (asset_class "future"): price and volume only. It has no regular / extended session, no options
+   * layers (charts() is not asked), no live lane. Before any answer says what the symbol is, the chart API's own name
+   * rule decides (ROOT=F, e.g. a link that opens ES=F), so the first load asks no charts() either.
+   */
+  const future = () => {
+    const m = meta();
+    return m && m.asset_class ? m.asset_class === 'future' : !o.source && /=F$/i.test(state.symbol || '');
+  };
+  /** Decimals of a price of the symbol on screen: its price_decimals (ZN=F: 6), else 2. */
+  const decimals = () => {
+    const d = (meta() || {}).price_decimals;
+    return Number.isInteger(d) && d >= 0 && d <= 10 ? d : 2;
+  };
   /**
    * True when the key's plan (known after the first charts() answer) is below `plan`. Without a key (the FlashAlpha chart
    * API with no key, or an answer that the key is missing or not valid) the reader is locked like the free plan. A data
@@ -139,8 +155,8 @@ export function mountChart(container, options, hooks = {}) {
     return mine != null && planRank(mine) < planRank(plan);
   };
   const locked = layer => lockedPlan(layerPlan[layer] || 'free');
-  /** A layer is on when it is picked and the plan includes it. */
-  const active = layer => state.layers.has(layer) && !locked(layer);
+  /** A layer is on when it is picked and the plan includes it. Never for a future: the picks are kept for the next stock. */
+  const active = layer => !future() && state.layers.has(layer) && !locked(layer);
   /** A layer of an indicator hidden with the legend's 👁: still on and loaded (so it shows again at once), not drawn. */
   const hiddenLayer = layer => active(layer) && groups.some(g => g.hidden && g.layers.some(([k]) => k === layer));
   /** True while the plugins name the API layers they need: a hidden layer's data keeps coming. */
@@ -174,7 +190,7 @@ export function mountChart(container, options, hooks = {}) {
   const track = (action, extra) => container.dispatchEvent(new CustomEvent('flashalpha:guide', { bubbles: true,
     detail: Object.assign({ action, symbol: state.symbol }, extra) }));
   /** What the components share. */
-  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, on, active, intraday, track,
+  const view = { container, root, $, o, state, data, layerList, layerPlan, locked, on, active, intraday, track, future, decimals,
     frame: () => (hooks.frame && hooks.frame()) || root,
     /** True for a chart of a group that is not on screen (one chart at a time on narrow screens). */
     hidden: () => !!(hooks.hidden && hooks.hidden()),
@@ -238,6 +254,28 @@ export function mountChart(container, options, hooks = {}) {
   // Levels do not drive the price scale (it fits the candles): a far wall is off screen, its value stays in the legend, and
   // dragging the price axis brings it in.
   const levels = [];
+  /** The decimals the price series are drawn with now (applyDecimals); a level line made later takes them when it is made. */
+  let drawnDecimals = 2;
+  const priceFormatOf = d => ({ type: 'price', precision: d, minMove: 1 / 10 ** d });
+  /**
+   * Every series on the price scale of the candles takes the symbol's price format (applyDecimals), whoever makes it (the
+   * display, a level, a plugin's own series): the scale writes its labels with the format of its first series, so one
+   * series left at two decimals would give 6J=F a scale of "0.01". A series with a format or a scale of its own (volume,
+   * a pane below) is left alone.
+   */
+  const priced = new Set();
+  for (const add of ['addSeries', 'addCustomSeries']) {
+    const make = chart[add];
+    if (typeof make !== 'function') continue;
+    chart[add] = (def, opts, pane, ...rest) => {
+      const x = make.call(chart, def, opts, pane, ...rest);
+      const own = opts && (opts.priceFormat || (opts.priceScaleId && opts.priceScaleId !== 'right' && opts.priceScaleId !== 'left'));
+      if (!own && !pane) { priced.add(x); if (drawnDecimals !== 2) x.applyOptions({ priceFormat: priceFormatOf(drawnDecimals) }); }
+      return x;
+    };
+  }
+  const removeSeries = chart.removeSeries;
+  if (typeof removeSeries === 'function') chart.removeSeries = x => { priced.delete(x); return removeSeries.call(chart, x); };
   const titlesOff = () => !!state.tiny || state.right > 0;
   const titleOf = (title, short) => (titlesOff() ? short || '' : title);
   const applyTitles = () => { for (const [x, title, short] of levels) x.applyOptions({ title: titleOf(title, short) }); };
@@ -364,6 +402,30 @@ export function mountChart(container, options, hooks = {}) {
     crosshairMarkerVisible: true, visible: false });
   let lineMode = false;
   display = createDisplay(view, chart, LW, candles, closeLine);
+  /**
+   * The price series write prices with the symbol's decimals (precision, and minMove 10^-precision): the price axis, the
+   * crosshair and the last-price label. Applied only when they change, so a chart of stocks keeps lightweight-charts' own
+   * format (2 decimals) untouched.
+   */
+  function applyDecimals() {
+    const d = decimals();
+    if (d === drawnDecimals) return;
+    drawnDecimals = d;
+    const format = priceFormatOf(d);
+    for (const x of priced) x.applyOptions({ priceFormat: format });
+  }
+  /**
+   * A future's bars answer says what it is (assetClass, priceDecimals, name, sessionHours): kept when symbols() did not,
+   * also for a symbol the list does not have (setSymbol to a future, the list without the preview symbols).
+   */
+  function noteMeta(r) {
+    if (!r || r.assetClass == null) return;
+    let m = meta();
+    if (!m) state.symbols.push(m = { symbol: state.symbol });
+    if (m.asset_class) return;
+    Object.assign(m, { asset_class: r.assetClass, price_decimals: r.priceDecimals, name: m.name || r.name, session: r.sessionHours });
+    toolbar.render();
+  }
   /** True while the price scale fits the data (the Settings menu's Auto scale). */
   view.scaleAuto = () => display.autoScale();
 
@@ -436,6 +498,7 @@ export function mountChart(container, options, hooks = {}) {
   /** The API layers the enabled chart layers need, plugin by plugin (the core levels plugin first). */
   function apiLayers() {
     const l = new Set();
+    if (future()) return [];
     asking = true;
     try {
       for (const { plugin, pctx } of handles) {
@@ -527,7 +590,7 @@ export function mountChart(container, options, hooks = {}) {
     const layers = apiLayers();
     // The spot candles need exposure rows even when no exposure layer is on; a chart without the exposure layers
     // (options.exposure false: candles only) asks no charts() at all.
-    const q = o.exposure && intraday() && !layers.includes('exposure') ? [...layers, 'exposure'] : layers;
+    const q = o.exposure && intraday() && !future() && !layers.includes('exposure') ? [...layers, 'exposure'] : layers;
     const [r, c] = await fetchWindow(from, to, q, sessions);
     if (ticket !== state.loading || destroyed) return;      // a newer load (or destroy) superseded this one
     // The account button (Sign up, or the plan's name) waits for the first answer; a plan in this one re-renders it below.
@@ -547,6 +610,8 @@ export function mountChart(container, options, hooks = {}) {
     }
     Object.assign(raw, { bars: r.bars.filter(b => b.open != null), charts: c || {}, layers, q });
     updatePlan(c);
+    noteMeta(r);
+    applyDecimals();
     draw(keepView ? 'keep' : 'fit');
     status(`${data.bars.length} bars · ${Math.round(performance.now() - t0)} ms`);
     if (data.bars.length) view.tour.drawn();          // a first-time reader is offered the tour once the chart shows bars
@@ -555,7 +620,7 @@ export function mountChart(container, options, hooks = {}) {
   /**
    * The window before the first bar (as long as the picked range, up to MAX_DAYS), merged at the left; the view stays on the
    * same bars. A weekend or a holiday answers no bars: up to four windows back, each twice as long. Stops at the symbol's
-   * first_bar (from symbols()), on an error, or after four empty windows.
+   * first_bar (from symbols()), on an error (not on a busy API, questdb_unavailable: asked again), or after four empty windows.
    */
   async function loadOlder() {
     if (lazy.older || lazy.noOlder || pending || !raw.bars.length) return;
@@ -572,7 +637,12 @@ export function mountChart(container, options, hooks = {}) {
         const from = Math.max(to - span * 86400e3, floor);
         const [r, c] = await fetchWindow(from, to, raw.q);
         if (ticket !== state.loading || destroyed) return;
-        if (r.error || !Array.isArray(r.bars)) { lazy.noOlder = true; status(`older bars: ${r.error || 'no bars'}`); return; }
+        if (r.error || !Array.isArray(r.bars)) {
+          // A busy API (503, a normal answer for a future under load) is asked again at the next drag to the edge.
+          lazy.noOlder = r.error !== 'questdb_unavailable';
+          status(`older bars: ${r.error || 'no bars'}`);
+          return;
+        }
         const bars = r.bars.filter(b => b.open != null && ms(b.ts) < first);
         if (bars.length) {
           raw.bars = mergeByTs(bars, raw.bars);
@@ -784,7 +854,7 @@ export function mountChart(container, options, hooks = {}) {
 
   /** Opens, re-subscribes or closes the connection after a load (symbol, resolution, session changed). */
   function liveSync() {
-    if (!(o.live && !o.source && intraday() && state.symbol && !destroyed && typeof global.WebSocket === 'function')) {
+    if (!(o.live && !o.source && intraday() && !future() && state.symbol && !destroyed && typeof global.WebSocket === 'function')) {
       liveStop();
       return;
     }
@@ -1062,6 +1132,7 @@ export function mountChart(container, options, hooks = {}) {
     if (!state.symbol) state.symbol = (state.symbols.find(x => x.last_bar) || state.symbols[0] || {}).symbol;
     if (state.symbol && !state.symbols.some(x => x.symbol === state.symbol)) state.symbols.push({ symbol: state.symbol });
     toolbar.render();
+    applyDecimals();
     // Nothing to load, so no answer will come: say why instead of an empty chart (a signed-out reader gets the sign-up box).
     if (!state.symbol) { state.answered = true; toolbar.renderAccount(); emptyState.show(symbolsError || 'no bars'); }
     started = true;

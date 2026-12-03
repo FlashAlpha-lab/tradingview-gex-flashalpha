@@ -307,6 +307,7 @@ export function createLegend(view, chart) {
     const time = b ? b.time : null;
     const g = time != null ? data.gexByTime.get(time) : null;
     const head = `<b>${esc(state.symbol)}</b>`;
+    const d = view.decimals();                            // the symbol's price decimals (2 unless its meta says more)
     tips = 0;
     const byPane = linesByPane(time, g, t != null ? y : null);
     if (paneBox) {
@@ -318,15 +319,17 @@ export function createLegend(view, chart) {
       paneBox.querySelectorAll('.fac-pane-lg').forEach(fit);
     } else place();
     if (t == null && root.classList.contains('fac-narrow')) {         // the rest shows on tap (crosshair)
-      legend.innerHTML = `<span class="fac-lg-top">${head}${b ? `<span class="${b.close >= b.open ? 'up' : 'dn'}">${num(b.close)}</span>` : ''}</span>`;
+      legend.innerHTML = `<span class="fac-lg-top">${head}${b ? `<span class="${b.close >= b.open ? 'up' : 'dn'}">${num(b.close, d)}</span>` : ''}</span>`;
       showTip();
       return;
     }
-    const price = b ? `<span class="${b.close >= b.open ? 'up' : 'dn'}">${num(b.close)}</span>`
-      + `<span class="k">O</span> ${num(b.open)}<span class="k">H</span> ${num(b.high)}<span class="k">L</span> ${num(b.low)}`
+    const price = b ? `<span class="${b.close >= b.open ? 'up' : 'dn'}">${num(b.close, d)}</span>`
+      + `<span class="k">O</span> ${num(b.open, d)}<span class="k">H</span> ${num(b.high, d)}<span class="k">L</span> ${num(b.low, d)}`
       + (b.volume != null && !view.quoteMid(b) && !view.partVolume(b) ? `<span class="k">Vol</span> ${big(b.volume)}` : '')
       + (b.source === 'spot' ? '<span class="k">index spot</span>' : view.quoteMid(b) ? '<span class="k">quote mid (no trades)</span>'
-        : view.partVolume(b) ? '<span class="k">some days quote mid (no volume)</span>' : view.intraday() && sessionOf(b.time) !== 'rth' ? `<span class="k">${sessionOf(b.time)}-market</span>` : '') : '';
+        : view.partVolume(b) ? '<span class="k">some days quote mid (no volume)</span>'
+        // a future trades around the clock: no pre- or post-market
+        : view.intraday() && !view.future() && sessionOf(b.time) !== 'rth' ? `<span class="k">${sessionOf(b.time)}-market</span>` : '') : '';
     const lines = [];
     const extra = time != null ? view.call('legend', time, y).flat().filter(Boolean) : [];
     // Indicators whose data the key's plan does not include ({ gated: name } from the core and the plugins): one line

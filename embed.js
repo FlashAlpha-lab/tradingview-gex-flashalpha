@@ -25,6 +25,7 @@
  *   data-metric       a per-minute metric column drawn in its own pane (intraday resolutions; needs the layer bundle)
  *   data-brand        "false" keeps the TradingView logo instead of the FlashAlpha one
  *   data-base         chart API root, when it is not the host of this script
+ *   data-preview      "true" also lists the symbols in preview (the futures, ES=F) for the symbol search
  * On the <script> tag itself: data-key (the key for every chart on the page), data-layer-bundle="false" skips the layer
  * bundle, data-debug="true" shows load status in the toolbar.
  * The plan of the key decides the layers: layers above it show a lock and an Upgrade link (the API sends the plan).
@@ -39,7 +40,7 @@
   'use strict';
   if (window.FlashAlphaEmbed) { window.FlashAlphaEmbed.scan(); return; }
 
-  var VERSION = '1.4.0';
+  var VERSION = '1.5.0';
   // The tested lightweight-charts, from the chart host (no CDN), like the core. No SRI hash: an integrity check needs a
   // CORS (crossorigin) request, and the host's static files are served without Access-Control-Allow-Origin.
   var LW_VERSION = '5.3.0';
@@ -95,6 +96,7 @@
     if (d.background) o.background = d.background;
     if (d.refresh != null) o.refresh = +d.refresh;
     if (d.metric) o.metric = d.metric;
+    if (d.preview === 'true') o.preview = true;
     if (d.brand !== 'false') o.brand = { logo: host + '/flashalpha-logo.png', href: 'https://flashalpha.com', name: 'FlashAlpha' };
     return o;
   }

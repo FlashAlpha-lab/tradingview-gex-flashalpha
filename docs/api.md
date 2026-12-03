@@ -61,6 +61,10 @@ The symbols the engine serves. `first_bar` older than 10 days is the date of the
 session); `last_bar` is the newest 1m bar, or the date of the last daily bar (00:00 UTC) when the symbol has no 1m bar in
 the last 10 days (no longer traded, or a longer gap).
 
+`?preview=1` also lists the symbols in preview (now: the 37 futures, see "Futures"), after the listed ones, each with
+`"preview": true`. Without the flag (or with any other value) the answer is the public list, unchanged. The widget sends
+the flag only when it is mounted with `preview: true`.
+
 ```json
 [{ "symbol": "SPX", "asset_class": "index", "enabled_from": "2026-01-02", "first_bar": "2025-11-03T00:00:00Z",
    "last_bar": "2026-11-13T20:59:00Z", "sources": ["quotes", "trades"], "reconciled_through": "2026-11-12" }]
@@ -180,6 +184,103 @@ Answer:
 The per-minute metric columns `metrics=` accepts: `{ "columns": ["summary_hedging_estimate_spot_up_1pct_notional_usd", …] }`.
 `hedge_flow_cumulative` and `hedge_flow_bar` are the 0DTE hedging flow (dealers' estimated signed delta-dollars on today's expiry, cumulative since the open and the last bar; `hedge_flow_call_cumulative` / `hedge_flow_put_cumulative`: its call and put legs),
 as of the minute, about 2 minutes behind; no value without a same-day expiry; on 1d each session's total.
+
+### Futures (`{ROOT}=F`)
+
+A CME future is a continuous front-contract symbol, `ES=F`. It is served only once it is released (the ticker list of the
+engine); until then it answers `404 unknown_symbol` and is absent from `/v1/symbols`, like any unknown name. Keys, plans,
+the delay of a delayed key, limits and errors are the same as for a stock. The window caps are smaller (below).
+
+**Preview** (2026-12-02): a ticker marked `"preview": true` in the list is readable and not listed. `/v1/bars/{symbol}`,
+`/latest` and `/v1/charts/{symbol}` answer for it exactly as for a released one; `/v1/symbols` does not contain it and a
+`/v1/live` `sub` for it answers `unknown_symbol`. The 37 futures are in preview now, so the answers below are live for a
+reader who knows the symbol; none is in `/v1/symbols` without `?preview=1`. The chart widget draws them like any symbol
+(price and volume, no options layers): `/chart.html?symbol=ES=F` opens one, and `/chart.html?preview=1` lists them in the
+symbol search under "Futures". The team's page to inspect the data is `/futures.html` (not
+linked, not indexed): it asks for an API key once, keeps it in the browser, and reads only `/v1/bars` of the same host:
+the minutes of the newest session, the chart's resolution (1m, 5m, 1h) and the last 45 days of 1d. "Load older" on the 1d
+chart asks the 62 days before the oldest loaded day. A 503 is shown with a "Retry" button; the page does not retry by
+itself, and it aborts the reads of a symbol the user has left. `/futures.html#ES=F` opens a symbol.
+
+**`GET /v1/symbols`**: the fields of a stock entry plus `name`, `price_decimals`, `session` and `product_group`. A
+released future is in the list; one in preview only with `?preview=1`, and then with `"preview": true` (a released one
+has no such field).
+
+```json
+{ "symbol": "ES=F", "asset_class": "future", "enabled_from": "2025-11-26", "first_bar": "2025-11-26T00:00:00Z",
+  "last_bar": "2026-12-01T15:42:00Z", "sources": ["trades"], "reconciled_through": null,
+  "name": "E-mini S&P 500", "price_decimals": 2,
+  "session": { "timezone": "America/New_York", "hours": [["18:00", "17:00"]] },
+  "product_group": "Equity index", "preview": true }
+```
+
+`product_group` is one of `Equity index`, `Rates`, `FX`, `Energy`, `Metals`, `Grains`, `Livestock`, `Crypto` (the futures
+list of the engine says it per root). The preview entries cost two more queries (the settlements, one row per symbol and
+date, and the last 10 days of `futures_bars_1m`: about 0.5 M rows, 10 ms warm and 0.4 s cold on a table of the
+production size), asked only when a reader sends `preview=1` and then at most once a minute. They are kept apart from
+the public answer, whose bytes and two queries do not change. When they fail the futures are listed without
+`first_bar` and `last_bar`.
+
+`session.hours` are the trading hours of the product group in New York time, open and close, Sunday evening to Friday:
+`[["18:00","17:00"]]` (index, rates, FX, energy, metals, crypto), `[["20:00","08:45"],["09:30","14:20"]]` (grains: ZC ZS ZW
+ZM ZL), `[["09:30","14:05"]]` (livestock: HE LE). They are information: no bar is dropped or judged by them, and CME
+holidays are not in them. `first_bar` is the first CME trade date with a settlement (00:00 UTC), `last_bar` the newest 1m
+bar of the last 10 days. `reconciled_through` is always null.
+
+**`GET /v1/bars/{symbol}`**: the same parameters and the same body as for a stock, so one client draws both. The body
+of a future (range and `/latest`) ends with four more fields, so a client that was given only the symbol can draw it:
+`assetClass` (`"future"`), `priceDecimals`, `name` and `sessionHours` (the `session` object of `/v1/symbols`; `session`
+is taken in this body). They are camelCase like the bar fields here. A stock body never has them.
+
+- Every minute of the CME session is returned. `session` is accepted (`rth` or `eth`) and not applied; the answer says
+  `"session": "cme"`. `adjust` is accepted and not applied; the answer says `"adjust": "none"`.
+- 1m is one bar per minute with a trade (a minute without one has no bar). 5m, 15m and 1h are rolled up from them into
+  buckets on the UTC clock (a 1h bar starts on the hour, never at :30).
+- Each 1m, 5m, 15m, 1h and 1d bar has two more fields: `contract` (the CME contract the bar is from, `ESZ6`; it changes on
+  a roll) and `tradeDate` (the CME trade date, `2026-12-01`). A rolled-up bar carries those of its last minute.
+- `sessions=N`: the window starts at the start of the Nth latest CME trade date up to `to`. A trade date starts at 18:00
+  ET the evening before (Monday's on Friday 18:00 ET; in practice trading starts Sunday 18:00 ET). The newest trade date
+  counts once its trading has opened (the first open of `session.hours`: Sunday 18:00 ET for Monday's on ES, 09:30 ET of
+  the day itself for livestock), as a stock's day does; before that the window ends with the last traded session, so
+  `sessions=1` on a weekend is Friday's. Weekdays only, no holiday calendar.
+- 1d is one bar per CME trade date, `ts` = the trade date at 00:00 UTC, built from that date's minutes when it is read.
+  `closed` is false until the trade date is over (18:00 ET of its day). `closeKind` says what `close` is:
+  `settlement_final` or `settlement_preliminary` (the CME settlement, once the trade date is over and a settlement is
+  stored; `high` or `low` is widened to hold it), or `last` (the last trade: the running trade date, and a date with no
+  settlement stored). `volume` is the sum of the minutes; `vwap`, `buyVolume` and `sellVolume` are null. After 18:00 ET
+  the running bar is tomorrow's date, so its `ts` is ahead of the clock until 00:00 UTC.
+- 1w and 1M are folded from those days (weeks start on Monday) and have no `contract`, `tradeDate` or `closeKind`.
+- **Window caps** (2026-12-02). Every bar of a future is built from its minutes when it is read, so a window is at most:
+  1m 3 days, 5m 10 days, 15m 31 days, 1h 62 days, 1d, 1w and 1M 62 days (1w and 1M start at the week or month the cut
+  falls in, so that period is whole: about 9 weeks, 3 months). A longer window is cut to its newest part with status
+  200, the answer's `from` is where it starts and the body has `"truncated": true`, as for a stock rollup. With no
+  `from` the window is the last 5 days (1m: 3) or the last 62 days (1d and up), and nothing is marked as cut. Page back
+  with `to` = the answer's `from`, or `to` = the `ts` of the oldest bar. A `sessions` window is never cut.
+- **Busy**: each reader process runs one read of a future at a time (all futures and resolutions together; 1m
+  `/latest` and every stock read are not counted). A read that has waited 2 s for its turn is answered like a database that does
+  not answer: the last good answer of the same query with `X-Chart-Stale`, else `503 questdb_unavailable`. Ask again
+  later; do not retry in a loop. An answer is shared for 30 s per symbol, resolution and window, like a stock's.
+- `/latest`: 1m is the newest stored minute, `closed: true`, about 15 to 75 seconds behind (the feed posts a minute 15 s
+  after it closes; there is no open minute in memory). 1d is the running trade date; `bar` is null with no bar in the
+  last 5 days. 5m, 15m, 1h and 1d of `/latest` count as one of the reads above and are not cached.
+
+```json
+{ "symbol": "ES=F", "resolution": "1d", "session": "cme", "adjust": "none", "from": "…", "to": "…", "count": 1,
+  "bars": [{ "ts": "2026-12-01T00:00:00Z", "closed": true, "open": 6001, "high": 6012.5, "low": 5999, "close": 6012.5,
+             "volume": 700000, "vwap": null, "buyVolume": null, "sellVolume": null, "tradeCount": 900, "source": "trades",
+             "contract": "ESH7", "tradeDate": "2026-12-01", "closeKind": "settlement_preliminary" }],
+  "assetClass": "future", "priceDecimals": 2, "name": "E-mini S&P 500",
+  "sessionHours": { "timezone": "America/New_York", "hours": [["18:00", "17:00"]] } }
+```
+
+A stock or index bar never has `contract`, `tradeDate` or `closeKind`.
+
+**`GET /v1/charts/{symbol}`**: a future has bars only. Every layer asked answers `"status": "missing"` with `count` 0 and
+an empty list (`expiries`: null), as a stock with no rows does; `gated` and `unsupported_resolution` are answered as for a
+stock.
+
+**`/v1/live`**: no live bars for a future yet. A `sub` for a released future is accepted and stays silent; poll
+`/v1/bars/{symbol}/latest`. The widget (1.5.0) opens no live connection for a future and does not ask `/v1/charts`.
 
 ## Errors and limits
 

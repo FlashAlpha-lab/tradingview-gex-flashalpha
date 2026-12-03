@@ -87,11 +87,40 @@ export interface ChartsQuery {
 
 type MaybePromise<T> = T | Promise<T>;
 
+/** A symbol of the list (`symbols()`): only `symbol` is needed. */
+export interface SymbolInfo {
+    symbol: string;
+    last_bar?: string | null;
+    first_bar?: string | null;
+    /**
+     * `stock`, `index` or `future`. A future (`ES=F`) is drawn with price and volume only: no RTH / ETH switch, no
+     * Indicators menu, no `charts()` request, no live lane.
+     */
+    asset_class?: string | null;
+    /** Shown beside the symbol in the symbol search, which also searches it. */
+    name?: string | null;
+    /** Decimals of a price of this symbol (the price scale, the crosshair, the legend). Default 2. */
+    price_decimals?: number | null;
+    /** A future's product group (`Equity index`, `Rates`, ...): its heading in the "Futures" tab of the symbol search. */
+    product_group?: string | null;
+    /** A future's trading hours in `timezone`, open and close (`[["18:00", "17:00"]]`). Information only. */
+    session?: { timezone: string; hours: string[][] } | null;
+    /** True for a symbol in preview (listed only with `preview: true`). */
+    preview?: boolean;
+}
+
 /** Where the chart reads its data. `chartEngineSource()` reads the FlashAlpha chart API; any backend with the same shapes works. */
 export interface DataSource {
-    symbols(): MaybePromise<Array<{ symbol: string; last_bar?: string | null; first_bar?: string | null; asset_class?: string | null }>>;
+    symbols(): MaybePromise<SymbolInfo[]>;
     /** `extra.sessions` (1D/5D intraday): the window is that many trading sessions ending at `toIso`; `fromIso` is an approximation. */
-    bars(symbol: string, resolution: Resolution, fromIso: string, toIso: string, session: Session, extra?: { sessions?: number }): MaybePromise<{ bars?: Bar[]; error?: string; message?: string }>;
+    /**
+     * The answer for a future may say what it is (the chart API does): `assetClass: 'future'`, `priceDecimals`, `name`,
+     * `sessionHours`. The chart uses them for a symbol its `symbols()` list did not describe.
+     */
+    bars(symbol: string, resolution: Resolution, fromIso: string, toIso: string, session: Session, extra?: { sessions?: number }): MaybePromise<{
+        bars?: Bar[]; error?: string; message?: string;
+        assetClass?: string; priceDecimals?: number | null; name?: string | null; sessionHours?: { timezone: string; hours: string[][] } | null;
+    }>;
     charts(symbol: string, resolution: Resolution, fromIso: string, toIso: string, query: ChartsQuery): MaybePromise<ChartsResponse>;
 }
 
@@ -156,6 +185,11 @@ export interface MountOptions {
      * legend's ⓘ stays). Default `true`.
      */
     guide?: boolean;
+    /**
+     * `true` asks the chart API for the symbols in preview too (`/v1/symbols?preview=1`): the futures (`ES=F`), listed
+     * in the "Futures" tab of the symbol search. Default `false`: the public list. Not used with your own `source`.
+     */
+    preview?: boolean;
     /** Default `dark`. */
     theme?: Theme;
     /**
@@ -538,8 +572,11 @@ export interface LayerPlugin {
 /** Mounts a chart that fills `container` and follows its size. */
 export function mount(container: HTMLElement, options?: MountOptions): ChartInstance;
 
-/** The FlashAlpha chart API (`/v1/symbols`, `/v1/bars`, `/v1/charts`) under `baseUrl`, the key sent as `X-Api-Key`. */
-export function chartEngineSource(baseUrl?: string, apiKey?: string | null): DataSource;
+/**
+ * The FlashAlpha chart API (`/v1/symbols`, `/v1/bars`, `/v1/charts`) under `baseUrl`, the key sent as `X-Api-Key`.
+ * `preview: true` asks `/v1/symbols?preview=1` (the symbols in preview too).
+ */
+export function chartEngineSource(baseUrl?: string, apiKey?: string | null, options?: { preview?: boolean }): DataSource;
 
 /** Adds layers to every chart mounted after this call. */
 export function registerLayers(plugin: LayerPlugin): void;

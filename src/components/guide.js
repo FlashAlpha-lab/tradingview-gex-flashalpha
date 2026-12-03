@@ -71,17 +71,21 @@ export function createGuide(view) {
   let tab = 'start', focus = null;
 
   const planName = p => PLAN_NAMES[p] || p;
+  /** The indicators are part of the help: not for a future (price and volume only, no options data). */
+  const withIndicators = () => !!o.exposure && !view.future();
   /** Quick start: five steps, those the chart's options leave out skipped. */
   function startTab() {
+    const ind = withIndicators();
     const steps = [
       [o.symbolButtons ? 'Pick a symbol and an interval' : 'Pick an interval', 'At the top left of the toolbar.'],
-      o.exposure && ['Turn on an indicator', 'ƒx Indicators. Start with GEX Levels: the call wall, the put wall and the gamma flip.'],
-      ['Read the legend', 'Top left: the values at the bar under your cursor. Hover or tap ⓘ next to an indicator\'s name for what it shows.'],
+      ind && ['Turn on an indicator', 'ƒx Indicators. Start with GEX Levels: the call wall, the put wall and the gamma flip.'],
+      ['Read the legend', 'Top left: the values at the bar under your cursor.' + (view.future() ? '' : ' Hover or tap ⓘ next to an indicator\'s name for what it shows.')],
       ['Move around', 'Drag to scroll, wheel or pinch to zoom. The buttons under the chart pick a range.'],
-      o.alerts !== false && ['Set an alert', 'Alert: get told when the price crosses a level, while the chart is open.'],
+      o.alerts !== false && ['Set an alert', view.future() ? 'Alert: get told when the price crosses a price you set, while the chart is open.'
+        : 'Alert: get told when the price crosses a level, while the chart is open.'],
     ].filter(Boolean);
     return `<ol class="fac-gd-steps">${steps.map(([t, d]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span></li>`).join('')}</ol>`
-      + (o.exposure && view.groups.some(g => g.guide) ? '<button type="button" class="fac-gd-link" data-gd-tab="ind">What each indicator shows →</button>' : '');
+      + (ind && view.groups.some(g => g.guide) ? '<button type="button" class="fac-gd-link" data-gd-tab="ind">What each indicator shows →</button>' : '');
   }
   /** An indicator's switch on its card: Turn on / Turn off, or the plan it needs (every layer locked: the upgrade link). */
   function cardAction(g) {
@@ -106,18 +110,20 @@ export function createGuide(view) {
   }
   /** The controls the chart shows, top toolbar then the time bar. */
   function barTab() {
+    const fut = view.future();
     const rows = [
       o.symbolButtons && ['Symbol', 'Search and switch the symbol.'],
       ['Interval', '1 minute to 1 week per bar.'],
       ['Chart type', 'Candles, bars, line, area, Heikin Ashi…'],
-      o.exposure && ['ƒx Indicators', 'Turn indicators on or off. ⚙ sets an indicator\'s inputs and style; 🔒 needs a higher plan.'],
-      o.alerts !== false && ['Alert', 'A notice when the price crosses a level or a price you set.'],
+      withIndicators() && ['ƒx Indicators', 'Turn indicators on or off. ⚙ sets an indicator\'s inputs and style; 🔒 needs a higher plan.'],
+      o.alerts !== false && ['Alert', fut ? 'A notice when the price crosses a price you set.' : 'A notice when the price crosses a level or a price you set.'],
       o.layoutMenu && ['Layout', 'One to four charts side by side.'],
       ['Settings', 'Theme, price scale, crosshair, what the legend shows.'],
       ['Fullscreen · Screenshot', 'Fill the screen; save the chart as a picture.'],
-      ['Live / Delayed', 'Whether the prices are live or behind the market.'],
-      ['Legend', 'Hover an indicator\'s name for hide, options and remove; ⓘ for what it shows.'],
-      ['Under the chart', 'Range (1D to 1Y), session (regular or extended hours), ET clock, % / log / auto price scale.'],
+      !fut && ['Live / Delayed', 'Whether the prices are live or behind the market.'],
+      !fut && ['Legend', 'Hover an indicator\'s name for hide, options and remove; ⓘ for what it shows.'],
+      ['Under the chart', fut ? 'Range (1D to 1Y), ET clock, % / log / auto price scale.'
+        : 'Range (1D to 1Y), session (regular or extended hours), ET clock, % / log / auto price scale.'],
     ].filter(Boolean);
     return `<dl class="fac-gd-bar">${rows.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join('')}</dl>`;
   }
@@ -127,7 +133,7 @@ export function createGuide(view) {
     keepFocus(panel, draw);                  // e.g. Turn on / Turn off: the panel drawn again, its focus kept (Escape closes it)
   }
   function draw() {
-    const tabs = [['start', 'Quick start'], o.exposure && ['ind', 'Indicators'], ['bar', 'Toolbar']].filter(Boolean);
+    const tabs = [['start', 'Quick start'], withIndicators() && ['ind', 'Indicators'], ['bar', 'Toolbar']].filter(Boolean);
     if (!tabs.some(([t]) => t === tab)) tab = 'start';
     const scroll = panel.querySelector('.fac-gd-body');
     const top = scroll ? scroll.scrollTop : 0;

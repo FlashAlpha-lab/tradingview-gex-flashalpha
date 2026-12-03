@@ -403,6 +403,13 @@ How far back the indicators go (all 57 symbols unless named):
 
 When symbols or history are added, this section is updated in the next release.
 
+**Futures (preview).** The chart also draws CME futures as continuous front contracts named `ROOT=F` (`ES=F`, `NQ=F`,
+`ZN=F`, `CL=F`, `GC=F`...): price and volume only, with each product's own price decimals and one CME session (no RTH /
+ETH switch, no options indicators, no live lane). They are in preview: readable by symbol (`symbol: 'ES=F'`), and
+listed in `/v1/symbols` and in the symbol search only with the `preview` option. The symbol search then has two tabs,
+**Stocks** and **Futures**: the same chart draws both. The Futures tab lists the futures by product group; the search
+box lists the open tab's matches first, then the other tab's matches under its name.
+
 To check a symbol before you mount the chart:
 
 ```js
@@ -479,6 +486,7 @@ adds charts after it loads, for example in a single-page app, call `FlashAlphaEm
 | `data-controls` | `true` | `false` hides the toolbar. |
 | `data-background` | `#0f1115` | Chart background color, used with the theme of its kind (see `background` under [Options](#options)). |
 | `data-refresh` | `60` | Seconds between refreshes while the page is visible. `0` turns refresh off. |
+| `data-preview` | `false` | `true` also lists the symbols in preview (the futures): the symbol search gets a **Futures** tab. |
 | `data-base` | The script's host | Chart API root URL, for example when you use a proxy. |
 
 On the `<script>` tag, `data-key` sets the key for every chart on the page, `data-layer-bundle="false"` skips the
@@ -711,6 +719,7 @@ More examples are in [`examples/`](https://github.com/FlashAlpha-lab/tradingview
 | `live` | `false` | `true` draws 1m to 1h candles and levels live from the chart API's WebSocket (`/v1/live`, FlashAlpha chart API only). While it is connected the refresh runs every 5 minutes; while it is down the chart refreshes as usual. |
 | `alerts` | `true` | The **🔔 Alert** menu after Indicators. `false` turns alerts off. See [Alerts](#alerts). |
 | `guide` | `true` | The **?** button at the right of the toolbar: the **Chart guide** panel (Quick start, a card per indicator, the toolbar's controls), the ⓘ next to each indicator in the Indicators menu that opens its card, and the tour offered once to a first-time reader. `false` leaves them out; the ⓘ on the legend stays. The `flashalpha:guide` event measures them (see [Events](#events)). |
+| `preview` | `false` | `true` asks the chart API for the symbols in preview too (`/v1/symbols?preview=1`): the futures (`ES=F`), listed in the **Futures** tab of the symbol search. Not used with your own `source`. |
 | `theme` | `dark` | `dark`, `light`, or `auto` (follows the reader's system setting). |
 | `background` | Per theme | Background color. A dark color is used with the dark theme and a light color with the light theme; the other theme keeps its own background, so the text stays readable when the reader switches theme. A color given other than as hex or `rgb()` (a name, `hsl()`, `var()`) is used with both. You can also set the CSS variable `--fac-bg`. |
 | `upgradeUrl` | FlashAlpha pricing | Where locked layers, the Upgrade box and the plan name in the toolbar link. |
@@ -755,7 +764,7 @@ of the strike heatmap, the GEX profile and the expiry heatmap: all three, or the
 (the 0DTE hedging flow's units). Their options: `lens` (`'gex'`, `'dex'`, `'vex'` or `'chex'`, or
 `{ heatmap, profile, expiries }`), `expiryRows` (the strikes in the expiry heatmap) and `hedgeUnits`.
 
-Static functions: `mount`, `registerLayers`, `setLicenseKey`, `chartEngineSource(baseUrl, apiKey)`, `plans`, `version`
+Static functions: `mount`, `registerLayers`, `setLicenseKey`, `chartEngineSource(baseUrl, apiKey, { preview })`, `plans`, `version`
 (and `FlashAlphaChart.layers` with the script build).
 
 ## Several charts (layouts)
@@ -995,6 +1004,10 @@ const mySource = {
 - An exposure row can include `spot: { first, min, max, last }`. The chart then draws muted "spot" candles for minutes
   after the last bar.
 - To report an error, return `{ error: 'message' }`. The chart shows the message instead of an empty chart.
+- A symbol of `symbols()` can also have `name` (shown and searched in the symbol search), `price_decimals` (how many
+  decimals its prices are written with; default 2) and `asset_class`. `asset_class: 'future'` with `product_group` puts
+  it in the **Futures** tab of the search (the search has the tabs **Stocks** and **Futures** once the list has a
+  future) and draws it with price and volume only: `charts()` is not called for it.
 - To lock layers by plan, return `plan` (`free`, `basic`, `growth`, `alpha`) from `charts`; layer plugins declare the
   plan each layer needs with `plans: { id: 'growth' }`.
 

@@ -139,8 +139,8 @@ const clock = ms => fmtClock.format(new Date(etTime(new Date(ms).toISOString()) 
 const copy = a => JSON.parse(JSON.stringify(a));
 const newId = () => 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const same = (a, b) => String(a || '').toUpperCase() === String(b || '').toUpperCase();
-/** A price for the Value field: no thousands separator. */
-const plain = v => (Math.round(v * 100) / 100).toFixed(2);
+/** A price for the Value field: no thousands separator, `d` decimals. */
+const plain = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d);
 
 /**
  * The alerts of one chart. deps:
@@ -163,6 +163,8 @@ export function createAlerts(view, deps) {
   /** The active alerts of the symbol on screen. */
   const mine = () => list().alerts.filter(a => a.status === 'active' && same(a.symbol, state.symbol));
   const valueOf = a => (a.target === 'price' ? a.value : deps.level(a.target));
+  /** A price of the symbol on screen, with its decimals. */
+  const fmt = v => num(v, view.decimals());
 
   const menu = on ? $('.fac-alerts') : null;
   const btn = menu && menu.querySelector('button');
@@ -205,7 +207,7 @@ export function createAlerts(view, deps) {
     if (a.trigger === 'once') a.status = 'triggered';
     write(key, l);
     const label = labelOf(TARGETS, a.target);
-    const text = `${a.symbol} crossed ${dir} ${label} ${num(value)}`, sub = `price ${num(price)} · ${clock(now)}`;
+    const text = `${a.symbol} crossed ${dir} ${label} ${fmt(value)}`, sub = `price ${fmt(price)} · ${clock(now)}`;
     toast(text, sub);
     if (l.sound) beep();
     if (l.notify) browserNotification(a, text, sub);
@@ -278,11 +280,11 @@ export function createAlerts(view, deps) {
     const box = valueIn && valueIn.closest('.fac-al-value');
     if (box) box.hidden = !targetSel || targetSel.value !== 'price';
   }
-  /** The targets with the levels' current values; a level without one is disabled. */
+  /** The targets with the levels' current values; a level without one is disabled. A future has the price only. */
   function renderTargets() {
     if (!targetSel) return;
     const was = targetSel.value;
-    targetSel.innerHTML = TARGETS.map(([k, l]) => {
+    targetSel.innerHTML = TARGETS.filter(([k]) => k === 'price' || !view.future()).map(([k, l]) => {
       if (k === 'price') return `<option value="price">${esc(l)}</option>`;
       const v = deps.level(k);
       return `<option value="${k}"${v == null ? ' disabled' : ''}>${esc(l)} ${v == null ? '—' : esc(num(v))}</option>`;
@@ -310,8 +312,9 @@ export function createAlerts(view, deps) {
       || box.querySelector('[data-al-act]') || field('add');
     keepFocus(box, () => { box.innerHTML = rows.length ? rows.map(a => {
       const v = a.target === 'price' ? a.value : here(a) ? deps.level(a.target) : null;
-      const what = `${a.symbol} · ${labelOf(TARGETS, a.target)}${v != null ? ' ' + num(v) : ''} · ${labelOf(CONDITIONS, a.condition)}`;
-      const st = a.status === 'triggered' ? `Triggered ${clock(a.firedAt)}${a.firedPrice != null ? ' at ' + num(a.firedPrice) : ''}`
+      const n = here(a) ? fmt : num;        // another symbol's prices: its decimals are not known here
+      const what = `${a.symbol} · ${labelOf(TARGETS, a.target)}${v != null ? ' ' + n(v) : ''} · ${labelOf(CONDITIONS, a.condition)}`;
+      const st = a.status === 'triggered' ? `Triggered ${clock(a.firedAt)}${a.firedPrice != null ? ' at ' + n(a.firedPrice) : ''}`
         : !here(a) ? `Waiting for ${a.symbol}` : a.firedAt ? `Active · last ${clock(a.firedAt)}` : 'Active';
       return `<div class="fac-al-row${a.status !== 'active' || !here(a) ? ' off' : ''}"><div class="fac-al-txt"><span>${esc(what)}</span>`
         + `<span class="fac-al-st">${esc(st)} · ${esc(labelOf(TRIGGERS, a.trigger))}</span></div>`
@@ -346,7 +349,7 @@ export function createAlerts(view, deps) {
     if (!panel) return;
     renderTargets();
     const p = deps.price();
-    if (valueIn && p != null && (filledFor !== state.symbol || !valueIn.value)) { valueIn.value = plain(p); filledFor = state.symbol; }
+    if (valueIn && p != null && (filledFor !== state.symbol || !valueIn.value)) { valueIn.value = plain(p, view.decimals()); filledFor = state.symbol; }
     if (errEl) errEl.textContent = '';
     renderList();
   }

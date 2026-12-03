@@ -48,8 +48,12 @@ export const GATE = {
   title: symbol => symbol ? `Sign up free to see the ${symbol} chart` : 'Sign up free to see this chart',
   text: 'A free FlashAlpha account loads price and volume here. From the Basic plan the chart adds the levels dealers '
     + 'hedge around: call wall, put wall, gamma flip and max pain.',
+  /** For a future: it has no options levels. */
+  plain: 'A free FlashAlpha account loads price and volume here.',
   cta: 'Sign up free',
 };
+/** The product groups of the futures (a symbol's product_group) in the order the symbol search lists them. */
+export const FUTURES_GROUPS = ['Equity index', 'Rates', 'FX', 'Energy', 'Metals', 'Grains', 'Livestock', 'Crypto'];
 export const COLORS = { line: '#4f8cff', up: '#26a69a', down: '#ef5350', spotUp: '#5f8f8a', spotDown: '#9a6463', flip: '#fbbf24', unverified: '#6b7080',
   maxpain: '#a78bfa', volUp: 'rgba(38,166,154,0.35)', volDown: 'rgba(239,83,80,0.35)' };
 /**

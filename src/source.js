@@ -5,8 +5,11 @@
 const SYMBOLS_MS = 60e3;
 const symbolsAnswers = new Map();
 
-/** The chart API: /v1/bars, /v1/charts, /v1/symbols under baseUrl ('' = same origin), with the key as X-Api-Key. */
-export function chartEngineSource(baseUrl, apiKey) {
+/**
+ * The chart API: /v1/bars, /v1/charts, /v1/symbols under baseUrl ('' = same origin), with the key as X-Api-Key.
+ * `preview: true` asks /v1/symbols?preview=1: the list then also has the symbols in preview (the futures).
+ */
+export function chartEngineSource(baseUrl, apiKey, { preview = false } = {}) {
   const root = (baseUrl || '').replace(/\/$/, '');
   const headers = apiKey ? { 'X-Api-Key': apiKey } : undefined;
   // Every failure becomes {error}: a network error, a CORS refusal or a proxy's HTML page must not leave the chart loading.
@@ -23,8 +26,8 @@ export function chartEngineSource(baseUrl, apiKey) {
   return {
     symbols: () => {
       const k = `${root}
-${apiKey || ''}`, hit = symbolsAnswers.get(k);
-      const p = hit && Date.now() - hit.at < SYMBOLS_MS ? hit.p : get('/v1/symbols');
+${apiKey || ''}${preview ? '\npreview' : ''}`, hit = symbolsAnswers.get(k);
+      const p = hit && Date.now() - hit.at < SYMBOLS_MS ? hit.p : get('/v1/symbols' + (preview ? '?preview=1' : ''));
       if (!hit || hit.p !== p) {
         symbolsAnswers.set(k, { at: Date.now(), p });
         p.then(l => { const cur = symbolsAnswers.get(k); if (!Array.isArray(l) && cur && cur.p === p) symbolsAnswers.delete(k); });

@@ -36,7 +36,7 @@
       "@id": "https://flashalpha-lab.github.io/tradingview-gex-flashalpha/#code",
       "name": "tradingview-gex-flashalpha",
       "description": "Open-source JavaScript chart that draws options gamma exposure (GEX) levels on TradingView Lightweight Charts: call wall, put wall, gamma flip, max pain, 0DTE magnet, net GEX, strike heatmap, GEX profile, expiry heatmap, expected move, level events and 0DTE hedging flow.",
-      "version": "1.4.0",
+      "version": "1.5.0",
       "codeRepository": "https://github.com/FlashAlpha-lab/tradingview-gex-flashalpha",
       "programmingLanguage": ["JavaScript", "TypeScript"],
       "runtimePlatform": "Web browser",
@@ -86,6 +86,12 @@
   .brand img { width: 28px; height: 28px; flex: none; }
   .brand h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; }
   .brand span { color: var(--muted); font-size: 12px; }
+  /* Options (stocks, ETFs, indices with the GEX indicators) or futures: two tabs over the one chart. */
+  .mode { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .mode button { height: 36px; padding: 0 16px; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .mode button + button { border-left: 1px solid var(--line); }
+  .mode button[aria-selected="true"] { background: var(--accent); color: #fff; }
+  .mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   form { display: flex; gap: 8px; align-items: center; flex: 1 1 360px; max-width: 520px; }
   form input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
     color: inherit; font: inherit; }
@@ -128,6 +134,10 @@
     <img src="https://charts.flashalpha.com/flashalpha-logo.png" alt="FlashAlpha">
     <div><h1>TradingView GEX by FlashAlpha</h1><span>Gamma exposure levels on a live chart</span></div>
   </a>
+  <div class="mode" id="mode" role="tablist" aria-label="Market">
+    <button type="button" role="tab" data-mode="options" aria-selected="true">Options</button>
+    <button type="button" role="tab" data-mode="futures" aria-selected="false">Futures</button>
+  </div>
   <form id="connect" autocomplete="off">
     <input id="apiKey" type="password" placeholder="Enter your FlashAlpha API key" aria-label="FlashAlpha API key" spellcheck="false" autocapitalize="off">
     <button id="connectBtn" type="submit">Connect</button>
@@ -283,7 +293,7 @@
   function fromUrl() {
     var q = new URLSearchParams(location.search), out = {};
     var s = (q.get('symbol') || '').trim().toUpperCase();
-    if (/^[A-Z0-9.^-]{1,12}$/.test(s)) out.symbol = s;
+    if (/^[A-Z0-9.^=-]{1,12}$/.test(s)) out.symbol = s;           // "=": a future, ES=F
     if (RESOLUTIONS.indexOf(q.get('res')) >= 0) out.resolution = q.get('res');
     if (q.has('layers')) out.layers = q.get('layers').split(',').filter(function (x) { return /^[a-z0-9_]{1,40}$/.test(x); });
     return out;
@@ -297,6 +307,25 @@
     try { history.replaceState(null, '', location.pathname + '?' + q.toString().replace(/%2C/g, ',') + location.hash); } catch (e) { /* not kept */ }
   }
   chartEl.addEventListener('flashalpha:change', toUrl);
+
+  // The Options / Futures tabs: one chart, the tab says which market its symbol is from. A tab opens the symbol last
+  // seen on its side (SPY and ES=F at first); picking a symbol in the chart's own search moves the tab with it.
+  var last = { options: 'SPY', futures: 'ES=F' };
+  function modeOf(symbol) { return /=F$/.test(symbol || '') ? 'futures' : 'options'; }
+  function paintMode() {
+    if (!chart || !chart.symbol) return;
+    var mode = modeOf(chart.symbol);
+    last[mode] = chart.symbol;
+    Array.prototype.forEach.call($('mode').querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-selected', b.getAttribute('data-mode') === mode ? 'true' : 'false');
+    });
+  }
+  chartEl.addEventListener('flashalpha:change', paintMode);
+  $('mode').addEventListener('click', function (e) {
+    var mode = e.target && e.target.getAttribute && e.target.getAttribute('data-mode');
+    if (!mode || !chart || modeOf(chart.symbol) === mode) return;
+    chart.setSymbol(last[mode]);
+  });
 
   // Without a key the chart opens too (candles and volume, the GEX indicators locked with a "Sign up free" box); a key
   // from Connect opens the indicators of its plan.
@@ -317,11 +346,13 @@
         storage: !given,
         storageKey: 'tradingview-gex-flashalpha:layers',
         live: true,
+        preview: true,                                                 // the futures (in preview) are listed in the search too
         upsell: !key,
         upgradeUrl: PRICING,
         signupUrl: PRICING,
         brand: { logo: CHART_API + '/flashalpha-logo.png', href: 'https://flashalpha.com/?utm_source=github&utm_medium=chart_page&utm_campaign=tradingview-gex-flashalpha', name: 'FlashAlpha' }
       });
+      paintMode();
     }).catch(function () {
       message('The chart could not load.', 'Check your internet connection or ad blocker, then press Connect again.', true);
     }).then(function () { button.disabled = false; });
